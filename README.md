@@ -38,7 +38,7 @@ The game builds the aircraft, city and weather in TypeScript with Three.js. It u
 
 ## License
 
-The game code and original assets use the [MIT license](LICENSE). See [licensing details](docs/ASSET_PIPELINE.md#licensing) for Three.js, the Fraunces font, the Blender script and the AI-generated artwork.
+The game code and original assets use the [MIT license](LICENSE). See [licensing details](docs/ASSET_PIPELINE.md#licensing) for Three.js, Earcut, the Fraunces font, the Blender script and the AI-generated artwork.
 
 ---
 

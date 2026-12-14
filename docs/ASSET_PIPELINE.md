@@ -17,6 +17,7 @@ The game builds most of its geometry, surface maps and sound in TypeScript under
 The [MIT license](../LICENSE) covers the game code, documentation and original game assets, including the exported dock model and screenshots. Keep the copyright and license notices with copies. The [asset credits](../licenses/ATTRIBUTION.md) list each source and generator.
 
 - **Three.js r187** ships with its own [MIT notice](../apps/game/public/licenses/three-LICENSE.txt).
+- **Earcut 3.0.2** is bundled through Three.js. Keep [Mapbox’s ISC notice](../apps/game/public/licenses/earcut-LICENSE.txt) with the game.
 - **Fraunces** stays under the [SIL Open Font License 1.1](../apps/game/public/licenses/fraunces-OFL.txt). Keep that notice with the font. The bundled Latin web font matches Fontsource 5.3.1.
 - **Blender tooling** uses [GPL-3.0-or-later](../licenses/GPL-3.0-or-later.txt) for [`dock-ironwork.py`](../apps/game/tools/dock-ironwork.py). The browser loads the exported model. The script runs only when rebuilding it.
 - **Illustrations** in [`dispatch/`](../apps/game/public/assets/dispatch) were made with OpenAI image generation. They include the title screen, lettering, pilot reaction and flight loss vignette. The project offers these images under MIT to the extent it holds rights in them. The [registry](../licenses/asset_licenses.json) records the prompts and in-game references.
@@ -29,6 +30,6 @@ From the repository root, run `blender --background --factory-startup --python-e
 
 ## Registration
 
-Register new files with `./dev assets add`. Run `./dev assets sync` after editing the registry and `./dev assets check` before delivery. The build includes the generated credits, the project license and the notices for Three.js and Fraunces.
+Register new files with `./dev assets add`. Run `./dev assets sync` after editing the registry and `./dev assets check` before delivery. The build includes the generated credits, the project license and the notices for Three.js, Earcut and Fraunces.
 
 Keep editable sources and review images outside `public/`. Export optimized GLB in metres facing local −Z. Record generation costs in [the ledger](../licenses/GENERATION_COSTS.json). The game needs no external generation service.

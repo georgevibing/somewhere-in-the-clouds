@@ -125,6 +125,23 @@
       "date_added": "2026-12-14"
     },
     {
+      "id": "earcut",
+      "files": [
+        "apps/game/public/licenses/earcut-LICENSE.txt"
+      ],
+      "title": "Earcut 3.0.2",
+      "author": "Mapbox",
+      "license": "ISC",
+      "license_url": "https://github.com/mapbox/earcut/blob/v3.0.2/LICENSE",
+      "source_url": "https://github.com/mapbox/earcut/tree/v3.0.2",
+      "changes": "Bundled through Three.js r187",
+      "attribution_required": true,
+      "credit_line": "Earcut, copyright 2024 Mapbox. ISC license.",
+      "license_file": "apps/game/public/licenses/earcut-LICENSE.txt",
+      "used_for": "Triangulation of polygon geometry",
+      "date_added": "2026-12-14"
+    },
+    {
       "id": "fraunces",
       "files": [
         "apps/game/public/assets/dispatch/fraunces.woff2"

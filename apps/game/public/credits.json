@@ -2,6 +2,15 @@
   "_generated": "by tools/assets/registry.py from licenses/asset_licenses.json; do not edit",
   "required": [
     {
+      "title": "Earcut 3.0.2",
+      "author": "Mapbox",
+      "license": "ISC",
+      "license_url": "https://github.com/mapbox/earcut/blob/v3.0.2/LICENSE",
+      "source": "https://github.com/mapbox/earcut/tree/v3.0.2",
+      "credit": "Earcut, copyright 2024 Mapbox. ISC license.",
+      "license_file": "licenses/earcut-LICENSE.txt"
+    },
+    {
       "title": "Fraunces",
       "author": "The Fraunces Project Authors",
       "license": "OFL-1.1",

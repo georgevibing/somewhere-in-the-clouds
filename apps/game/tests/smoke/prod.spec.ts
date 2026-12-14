@@ -49,6 +49,8 @@ test('the production build boots without the dev harness', async ({ page }) => {
   await expect(page.locator('#loading h1')).toHaveText('Somewhere in the Clouds');
   const license = await page.request.get('./LICENSE.txt');
   expect(await license.text()).toContain('MIT License');
+  const earcut = await page.request.get('./licenses/earcut-LICENSE.txt');
+  expect(await earcut.text()).toContain('Copyright (c) 2024, Mapbox');
   console.log(`[smoke] prod backend=${state.backend} section=${state.section}`);
   expect(state.hasAdvanceTo).toBe(false);
   await page.keyboard.press('F9');

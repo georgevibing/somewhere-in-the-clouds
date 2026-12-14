@@ -45,6 +45,8 @@ export default defineConfig({
     : {},
   build: {
     copyPublicDir: false,
+    // Production has one entry and no module preloads.
+    modulePreload: { polyfill: false },
     target: 'es2023',
     // Keep the debug map out of static distributions unless profiling a build.
     sourcemap: process.env.SOURCE_MAPS === '1',
