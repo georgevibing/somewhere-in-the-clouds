@@ -10,7 +10,9 @@ test('manual takeoff, bank and boost, pause, resize and resume', async ({ page }
       localStorage.setItem(key, JSON.stringify({ v: 1, data: { reduced: true } }));
     }
   });
-  await page.goto('./?fixed-fps=60');
+  // Advance several 60 Hz simulation ticks per rendered frame on the CPU runner.
+  const software = test.info().project.metadata.softwareRendering;
+  await page.goto(`./?fixed-fps=${software ? 4 : 60}`);
   const initial = await waitReady(page);
   await page.keyboard.down('w');
   await page.waitForFunction(() => Number(window.__game?.speed) > 10);
@@ -28,7 +30,7 @@ test('manual takeoff, bank and boost, pause, resize and resume', async ({ page }
   await expect(page.locator('#credits')).toContainText('Somewhere in the Clouds');
   const paused = await waitReady(page);
   expect(paused.z).toBeLessThan(initial.z ?? 0);
-  await page.setViewportSize({ width: 1152, height: 768 });
+  await page.setViewportSize(software ? { width: 640, height: 400 } : { width: 1152, height: 768 });
   await page.selectOption('#quality', '1');
   await page.uncheck('#reduced');
   expect(

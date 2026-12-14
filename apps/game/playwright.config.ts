@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { chromiumArgs } from './tools/browser-args.mjs';
+import { chromiumArgs, softwareRendering } from './tools/browser-args.mjs';
 
 // One port pair per checkout (hash of its path): parallel checkouts / agents never share a server.
 // Override with SMOKE_PORT.
@@ -14,14 +14,18 @@ const PROD_PORT = DEV_PORT + 1;
 export default defineConfig({
   testDir: 'tests/smoke',
   fullyParallel: true,
-  workers: 2,
+  // SwiftShader shares the runner's CPUs with the simulation and shader compiler.
+  workers: softwareRendering ? 1 : 2,
+  metadata: { softwareRendering },
   forbidOnly: !!process.env.CI,
   retries: 0,
   reporter: process.env.CI ? 'github' : 'list',
-  timeout: 60_000,
+  timeout: softwareRendering ? 300_000 : 60_000,
+  expect: { timeout: softwareRendering ? 30_000 : 5_000 },
   use: {
     ...devices['Desktop Chrome'],
-    viewport: { width: 1280, height: 720 },
+    viewport: softwareRendering ? { width: 512, height: 288 } : { width: 1280, height: 720 },
+    actionTimeout: softwareRendering ? 120_000 : 30_000,
     deviceScaleFactor: 1,
     // The full Chromium build in new headless mode (as close to Chrome as headless gets). Measured
     // 2026-10: it exposes the GPU adapter; the default headless shell returns a null adapter

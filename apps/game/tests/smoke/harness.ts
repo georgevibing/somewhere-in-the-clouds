@@ -26,18 +26,16 @@ export async function waitReady(
   page: Page,
   opts: { section?: string; minTime?: number } = {},
 ): Promise<Omit<GameHook, 'advanceTo'> & { hasAdvanceTo: boolean }> {
-  await page.waitForFunction(
-    ({ section, minTime }) => {
-      const g = window.__game;
-      return (
-        g?.ready === true &&
-        (section === undefined || g.section === section) &&
-        g.time >= (minTime ?? 0)
-      );
-    },
-    opts,
-    { timeout: 30_000 },
-  );
+  await page.waitForFunction(({ section, minTime }) => {
+    const fatal = document.getElementById('fatal')?.textContent;
+    if (fatal) throw new Error(fatal);
+    const g = window.__game;
+    return (
+      g?.ready === true &&
+      (section === undefined || g.section === section) &&
+      g.time >= (minTime ?? 0)
+    );
+  }, opts);
   return page.evaluate(() => {
     const g = window.__game as GameHook;
     const { advanceTo, ...state } = g;

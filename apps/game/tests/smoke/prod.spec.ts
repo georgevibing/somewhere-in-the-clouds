@@ -5,11 +5,11 @@ import { waitReady, watchErrors } from './harness';
 test('the production build boots without the dev harness', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('./');
+  const state = await waitReady(page, { minTime: 0.25 });
   await expect(page).toHaveTitle('Somewhere in the Clouds');
   await expect(page.locator('#loading h1')).toHaveText('Somewhere in the Clouds');
   const license = await page.request.get('./LICENSE.txt');
   expect(await license.text()).toContain('MIT License');
-  const state = await waitReady(page, { minTime: 0.25 });
   console.log(`[smoke] prod backend=${state.backend} section=${state.section}`);
   expect(state.hasAdvanceTo).toBe(false);
   await page.keyboard.press('F9');

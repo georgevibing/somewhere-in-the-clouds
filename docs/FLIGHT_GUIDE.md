@@ -52,6 +52,10 @@ Follow the top compass and gold marker. The chart rotates with the aircraft. Slo
 
 Serve the static site in `apps/game/dist/` over HTTPS. Relative URLs support a subdirectory. The build includes the project's [MIT license](../LICENSE) and the [Three.js notice](../apps/game/public/licenses/three-LICENSE.txt). Development-only tools are stripped at build time. The gate checks lint, tests, build, browser smoke tests and registration of assets. CI uses the workspace lockfile.
 
+Run `./dev gate` locally while the repository is private. GitHub CI is disabled for this period. After making the repository public, enable it with `gh workflow enable ci.yml`. The job also checks repository visibility before requesting a runner.
+
+On Linux the browser tests default to SwiftShader. Set `GPU=1` for a Linux machine with graphics hardware or `GPU=0` to reproduce the software run on another platform. Software tests use one worker and a smaller viewport. The manual flight test advances 15 simulation ticks per rendered frame. The game still simulates at 60 Hz.
+
 - [Agent guide](../AGENTS.md) and [client guide](../apps/game/AGENTS.md)
 - [Design](design/GAME_PLOT.md) and [art direction](design/GAME_ART_DIRECTION.md)
 - [Architecture](architecture.md), [stack and pins](adr/0002-engine-and-stack.md) and [rendering decisions](RENDERING_RESEARCH.md)
