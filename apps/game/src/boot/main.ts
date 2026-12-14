@@ -16,14 +16,34 @@ import { AudioService } from '../platform/audio';
 import { BrowserDevices } from '../platform/browser-devices';
 import { browserStore } from '../platform/browser-store';
 import { byId, controls } from '../platform/controls';
+import { displayProfile, fallbackUrl } from '../platform/display-profile';
 import { runRealtime } from '../platform/frame-driver';
 import { loading, prepareTextures } from '../platform/loading';
 import { cloudCover } from '../render/atmosphere';
 import { createGfx, initRenderer } from '../render/renderer';
 import type { GameHook } from './game-hook';
 
+let retryGraphics = false;
+function retryWebGL() {
+  if (!retryGraphics) return false;
+  retryGraphics = false;
+  const url = fallbackUrl(location.href);
+  if (!url) return false;
+  location.replace(url);
+  return true;
+}
+
 async function boot() {
   const launch = parseLaunch(location.search);
+  const profile = displayProfile(
+    navigator.userAgent,
+    navigator.platform,
+    navigator.maxTouchPoints,
+    matchMedia('(pointer: coarse)').matches,
+  );
+  const { touch } = profile;
+  document.body.classList.toggle('touch', touch);
+  const webgl = launch.webgl || profile.preferWebGL;
   if (!import.meta.env.DEV) {
     launch.capture = false;
     launch.warp = null;
@@ -69,10 +89,14 @@ async function boot() {
       settings,
       castings,
       textures.then((pixels) => pixels.linen),
+      touch,
     );
   };
   const [device, world, pixels] = await Promise.all([
-    initRenderer(canvas, launch.webgl),
+    initRenderer(canvas, webgl, touch).catch((err: unknown) => {
+      retryGraphics = !webgl;
+      throw err;
+    }),
     basin(),
     textures,
     lossArt?.decode(),
@@ -81,6 +105,7 @@ async function boot() {
   ]);
   const { scene, camera, player, traffic } = world;
   await stage(56, 'Lighting the harbour…');
+  retryGraphics = device.backend === 'webgpu';
   const gfx = createGfx(
     device,
     pixels.clouds,
@@ -93,6 +118,7 @@ async function boot() {
     world.waterfall.drift.material,
     world.burst.haze.material,
   );
+  retryGraphics = false;
   const audio = new AudioService();
   audio.liner = traffic.liner.position;
   audio.traffic = traffic.root.children;
@@ -103,6 +129,7 @@ async function boot() {
     portrait,
     flinch,
     traffic.root.children,
+    touch,
   );
   window.addEventListener('resize', hud.resize);
   const director = new Director(section, player, route, events);
@@ -127,15 +154,10 @@ async function boot() {
     game.done = true;
   };
   let inspect: Parameters<typeof world.frame>[2];
-  let pulse: 'accelerate' | 'interact' | 'tour' | undefined;
   const loop = new FixedStepLoop(
     (dt, t) => {
       for (const h of stepHooks) h(t);
       input.update();
-      if (pulse) {
-        input.hold(pulse, false);
-        pulse = undefined;
-      }
       if (!player.dead && input.justPressed('camera')) {
         hud.press(2);
         audio.chime('camera');
@@ -217,12 +239,17 @@ async function boot() {
     gfx.backend,
     {
       launch(action) {
-        pulse = action;
-        input.hold(action, true);
+        input.tap(action);
+      },
+      tap(action) {
+        input.tap(action);
+      },
+      hold(action, down) {
+        if (down) input.tap(action);
+        input.hold(action, down);
       },
       reset(home) {
-        if (pulse) input.hold(pulse, false);
-        pulse = undefined;
+        input.clearVirtual();
         if (home) {
           flightClock = 0;
           traffic.update(0);
@@ -235,6 +262,7 @@ async function boot() {
   );
   gfx.renderer.onDeviceLost = () => {
     loop.paused = true;
+    if (!game.ready && retryWebGL()) return;
     byId('fatal').textContent =
       'Graphics device lost. Reload the page to restart Somewhere in the Clouds.';
   };
@@ -256,18 +284,22 @@ async function boot() {
     ui.prepare();
     audio.prepare();
   }
-  // Warm the close LOD and shadow pipelines before the opening shot.
-  // This pass changes only render transforms. The simulation stays at zero.
-  await stage(70, 'Warming the boilers…');
-  world.frame(0, 1, inspect);
-  world.renderArrival(() => gfx.render(0));
-  await gfx.presentLoadingFrame();
+  // Warm the close LOD and shadow pipelines on desktop. Touch devices
+  // defer that geometry until arrival to lower peak startup memory.
+  retryGraphics = gfx.backend === 'webgpu';
+  if (!touch) {
+    await stage(70, 'Warming the boilers…');
+    world.frame(0, 1, inspect);
+    world.renderArrival(() => gfx.render(0));
+    await gfx.presentLoadingFrame();
+  }
   await stage(91, 'Clearing the runway…');
   loop.advanceTo(0);
   // Populate the instrument caches while the title still covers the scene,
   // including when a development flight skips the menu.
   ui.prepareInstruments(camera);
   await gfx.presentLoadingFrame();
+  retryGraphics = false;
   await stage(100, 'Cleared for takeoff');
   ui.ready(!!skip, camera);
   if (!launch.capture) stop = runRealtime(loop, launch.fixedFps, gfx.sample);
@@ -276,7 +308,11 @@ async function boot() {
 
 boot().catch((err: unknown) => {
   console.error(err);
+  if (retryWebGL()) return;
   const el = document.querySelector('#fatal');
-  if (el)
-    el.textContent = `Could not start Somewhere in the Clouds. Check hardware acceleration and reload. ${err instanceof Error ? err.message : String(err)}`;
+  if (!el) return;
+  const reason = err instanceof Error ? err.message : String(err);
+  el.textContent = document.body.classList.contains('touch')
+    ? `Flight could not start. Try opening the link directly in Safari or Chrome. ${reason}`
+    : `Could not start Somewhere in the Clouds. Check hardware acceleration and reload. ${reason}`;
 });

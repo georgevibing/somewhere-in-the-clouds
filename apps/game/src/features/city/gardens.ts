@@ -118,11 +118,12 @@ function meadow(
   plan: ReturnType<typeof plantingPlan>,
   material: MeshStandardNodeMaterial,
   shade: Shade,
+  compact: boolean,
 ) {
   const { x, z, r, ground } = isle;
   const rand = randomStream(379 * x + z * 1319);
-  // Twelve vertices per tuft. Scatter scales with area, rim growth with radius.
-  const grass = sprigs(12 * (r * r + 20 * r));
+  // Reserve fewer root fans for compact meadows. Scatter scales with area, rim growth with radius.
+  const grass = sprigs((compact ? 2 : 12) * (r * r + 20 * r));
   const deep = new Color(0x2d553f),
     straw = new Color(0xb9c559),
     cream = new Color(0xffedbf);
@@ -144,7 +145,7 @@ function meadow(
             .lerp(straw, 0.14 + 0.46 * rand() + 0.13 * Math.sin(px * 0.35 + pz * 0.24));
     // Three narrow, offset root fans keep a long straight seam from showing
     // through the turf at grazing angles. The smallest fan leans out low.
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0; k < (compact ? 2 : 3); k++) {
       const b = a + k * 2.14;
       const s = Math.sin(b),
         c = Math.cos(b);
@@ -184,7 +185,7 @@ function meadow(
     }
   }
   // Islands of seed heads and poppies run along the grain of the wind.
-  for (let i = 0; i < r * r * 0.15; i++) {
+  for (let i = 0; i < r * r * (compact ? 0.028 : 0.15); i++) {
     const a = rand() * tau,
       d = r * Math.sqrt(rand());
     const px = x + Math.sin(a) * d,
@@ -207,7 +208,7 @@ function meadow(
     }
   }
   // Follow the irregular lip rather than stopping at the nominal radius.
-  for (let i = 0; i < r * 3.1; i++) {
+  for (let i = 0; i < r * (compact ? 0.94 : 3.1); i++) {
     const a = rand() * tau,
       d = r * (0.89 + 0.16 * rand());
     const px = x + d * Math.sin(a),
@@ -219,7 +220,7 @@ function meadow(
   }
   for (const s of [...plan.trees, ...plan.rocks, ...plan.clearings]) {
     const tile = rand() < 0.5 ? 6 : 7;
-    for (let j = 0; j < 20; j++) {
+    for (let j = 0; j < (compact ? 5 : 20); j++) {
       const a = rand() * tau,
         d = (rand() + 0.25) * s.r;
       tuft(s.x + d * Math.sin(a), s.z + d * Math.cos(a), 0.73 + rand() * 0.87, j % 5 ? 4 : tile);
@@ -235,7 +236,7 @@ export function gardens(
 ) {
   const root = new Group();
   const paint = groundShade(isles.length, materials.moss);
-  const leaves = foliage(),
+  const leaves = foliage(factory.compact),
     wood = heartwood();
   const flocks = wildlife(isles);
   const farms = factory.district('Orchard keepers', 420);
@@ -253,7 +254,12 @@ export function gardens(
     }
     const grove = new Group();
     grove.name = `Island garden ${x}, ${z}`;
-    const { trunks, canopy, farTrunks, farCanopy } = orchard(trees, wood, leaves.material);
+    const { trunks, canopy, farTrunks, farCanopy } = orchard(
+      trees,
+      wood,
+      leaves.material,
+      factory.compact,
+    );
     const stand = new LOD();
     // LOD measures distance from the island, but geometry uses basin coordinates.
     stand.position.set(x, y, z);
@@ -262,7 +268,7 @@ export function gardens(
     close.position.set(-x, -y, -z);
     far.position.copy(close.position);
     stand.addLevel(close, 0);
-    stand.addLevel(far, r + 285, 0.08);
+    stand.addLevel(far, r + (factory.compact ? 105 : 285), 0.08);
     grove.add(stand, outcrops(rocks, materials.rock, ground));
     for (const [i, s] of clearings.entries()) {
       const angle = Math.atan2(s.x - x, s.z - z) + (z === -920 ? 0.34 : 0);
@@ -312,7 +318,7 @@ export function gardens(
           stone.r * 0.84,
         );
     }
-    const grass = meadow(isle, plan, leaves.material, shade);
+    const grass = meadow(isle, plan, leaves.material, shade, factory.compact);
     const lod = new LOD();
     lod.position.set(x, y, z);
     grass.position.set(-x, -y, -z);

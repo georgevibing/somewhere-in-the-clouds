@@ -5,8 +5,8 @@ import type { Ironwork } from './ironwork';
 import { skyline } from './skyline';
 
 /** Build all permanent architecture, world-space collision proxies and stack outlets. */
-export function createCity(ironwork?: Ironwork, eye?: Vector3) {
-  const factory = foundry(ironwork, eye),
+export function createCity(ironwork?: Ironwork, eye?: Vector3, compact = false) {
+  const factory = foundry(ironwork, eye, compact),
     root = new Group();
   const pier = harbour(factory),
     city = skyline(factory);

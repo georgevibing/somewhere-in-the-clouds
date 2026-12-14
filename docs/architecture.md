@@ -46,6 +46,8 @@ The player's pressure pulse synchronizes a damaged drive's flicker, side vent an
 
 ## Rendering
 
+The [touch profile](adr/0009-touch-flight.md) chooses WebGL2 on Apple mobile browsers. Other browsers prefer WebGPU and can retry a failed graphics startup once with WebGL2. Touch devices draw the opening view directly, cap 3D rendering at 540,000 pixels, and use 1024-pixel shadows, a smaller foliage atlas and fewer vertices in grass, trees and window arches. Desktop keeps the full warm-up and existing detail. The camera fits the wingspan to portrait screens without moving the collision-tested camera position.
+
 `render/renderer.ts` initializes WebGPURenderer and reports the active backend. A scene pass provides color and view depth. `render/atmosphere.ts` combines authored cloud banks, seeded 3D noise, light attenuation and view depth. The simulation samples the coarse cloud envelopes. The visual erosion field adds smaller detail. The TSL pipeline also applies bloom and a vignette. The renderer handles ACES filmic tone mapping and output color conversion.
 
 The weather texture stores density and distance to occupied cells. The cloud march skips groups of four full steps only when the entire sampled interval lies in clear air above the lower deck. The [particle pass](adr/0004-particle-pass.md) draws steam and spray with the same camera and reads depth from the basin. Foundry batches retain their original instance order. Small bounding boxes let the main and shadow cameras reject empty gaps within a district.
@@ -56,7 +58,7 @@ During startup a hidden dock view warms nearby foliage, tower ironwork and shado
 
 ## UI, sound and persistence
 
-- `core/input.ts` maps keyboard codes and standard gamepad inputs to actions. `platform/browser-devices.ts` supplies device state. `platform/controls.ts` handles pointer steering, UI actions and pause.
+- `core/input.ts` maps keyboard codes and standard gamepad inputs to actions. `platform/browser-devices.ts` supplies device state. `platform/controls.ts` handles pointer steering, UI actions and pause. On touch screens each held control captures a separate pointer. Taps queue for one simulation step. Rotation, cancellation and pause release held controls.
 - `features/hud/instruments.ts` draws a separate 2D canvas using the aircraft state, the dock and the obstacle layout. The portrait uses a local render of the pilot and a matching illustrated flinch. Preserve readable spacing and matching hit areas after scaling or resizing.
 - `platform/audio.ts` creates Web Audio on user input. `audio-voices.ts` builds the synth voices and `audio-cues.ts` scores interface and flight events. The engine ducks beneath passing traffic, damage and repairs. Pause fades the flight mix while the loss bell can finish ringing.
 - `features/hud/motion.ts` times the individual gauges and buttons in simulation ticks. The platform layer handles menu springs on the presentation clock, including while paused. Reduce motion removes the spring travel while preserving the active highlight. See [interaction timing and capture steps](sections/flight-feedback.md).

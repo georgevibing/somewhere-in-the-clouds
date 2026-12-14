@@ -107,7 +107,7 @@ export function randomStream(seed: number) {
   };
 }
 
-function moulds(ironwork?: Ironwork) {
+function moulds(ironwork: Ironwork | undefined, compact: boolean) {
   return {
     ...ironwork,
     box: new BoxGeometry(),
@@ -121,7 +121,7 @@ function moulds(ironwork?: Ironwork) {
     ball: new SphereGeometry(1, 10, 6),
     ring: new TorusGeometry(1, 0.12, 7, 28),
     disc: new CylinderGeometry(1, 1, 1, 20).rotateX(Math.PI / 2),
-    ...sculptedMoulds(),
+    ...sculptedMoulds(compact),
   };
 }
 
@@ -163,10 +163,10 @@ function grain(seed: number) {
   return map;
 }
 
-export function foundry(ironwork?: Ironwork, eye?: Vector3) {
+export function foundry(ironwork?: Ironwork, eye?: Vector3, compact = false) {
   const details = new Group();
   details.name = 'Cast ironwork';
-  const shapes = moulds(ironwork),
+  const shapes = moulds(ironwork, compact),
     map = grain(7431);
   const glazing = windows();
   const stone = shale(),
@@ -328,7 +328,8 @@ export function foundry(ironwork?: Ironwork, eye?: Vector3) {
           } else mesh.setColorAt(index, entry.tint);
         }
         mesh.matrixAutoUpdate = false;
-        boundCastings(mesh, eye, Math.min(range, detail ?? Infinity));
+        const trimRange = detail === undefined ? Infinity : detail * (compact ? 0.55 : 1);
+        boundCastings(mesh, eye, Math.min(range, trimRange));
         group.add(mesh);
       }
       batches.clear();
@@ -338,6 +339,7 @@ export function foundry(ironwork?: Ironwork, eye?: Vector3) {
   }
   return {
     district,
+    compact,
     details,
     hasIronwork: Boolean(ironwork),
     rand,

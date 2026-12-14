@@ -29,18 +29,18 @@ import type { CloudPixels } from './cloud-volume';
 import { drawingRatio, FrameBudget } from './frame-budget';
 import { skylight } from './skylight';
 
-export async function initRenderer(canvas: HTMLCanvasElement, forceWebGL: boolean) {
+export async function initRenderer(canvas: HTMLCanvasElement, forceWebGL: boolean, touch = false) {
   // Only the final fullscreen composite renders to the canvas.
-  const renderer = new WebGPURenderer({ canvas, antialias: true, depth: false, forceWebGL });
+  const renderer = new WebGPURenderer({ canvas, antialias: !touch, depth: false, forceWebGL });
   await renderer.init();
   const backend =
     'isWebGPUBackend' in renderer.backend && renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgl2';
   console.info(`[render] backend=${backend}${forceWebGL ? ' (forced)' : ''}`);
-  return { renderer, backend, canvas };
+  return { renderer, backend, canvas, touch };
 }
 
 export function createGfx(
-  { renderer, backend, canvas }: Awaited<ReturnType<typeof initRenderer>>,
+  { renderer, backend, canvas, touch }: Awaited<ReturnType<typeof initRenderer>>,
   clouds: CloudPixels,
   capture: boolean,
   settings: Settings,
@@ -62,14 +62,14 @@ export function createGfx(
   scene.environment = probe;
   scene.environmentIntensity = 0.81;
   const pipeline = new RenderPipeline(renderer);
-  const legacy = backend === 'webgl2';
-  const budget = new FrameBudget();
+  const lightweight = touch || backend === 'webgl2';
+  const budget = new FrameBudget(touch);
   budget.select(settings.quality);
   // Postprocessing reads resolved color and scene depth, never raw MSAA color.
   const scenePass = pass(
     scene,
     camera,
-    legacy ? { samples: 0 } : { storeMultisampledColorBuffer: false },
+    lightweight ? { samples: 0 } : { storeMultisampledColorBuffer: false },
   );
   const color = scenePass.getTextureNode();
   const light = bloom(color, 0.2, 0.52, 1.08);
@@ -86,13 +86,17 @@ export function createGfx(
     .add(color.sample(screenUV.add(b)))
     .add(color.sample(screenUV.sub(b)))
     .mul(0.25);
-  // WebGL2 has no multisampled scene pass. Reuse the four taps above to
+  // The lightweight path has no multisampled scene pass. Reuse the four taps above to
   // soften subpixel movement of nearby rigging without another render pass.
-  const base = mix(color, soft, mix(legacy ? 0.28 : 0, 0.69, smoothstep(35, 180, viewZ.negate())));
+  const base = mix(
+    color,
+    soft,
+    mix(lightweight ? 0.28 : 0, 0.69, smoothstep(35, 180, viewZ.negate())),
+  );
   const depth = scenePass.getTextureNode('depth');
   // r187 supports reconstructing normals from depth. Its typings require a texture.
   // @ts-expect-error Three accepts null for the depth-only normal path.
-  const gi = backend === 'webgpu' ? ssgi(color, depth, null, camera) : null;
+  const gi = lightweight ? null : ssgi(color, depth, null, camera);
   let shaded = vec4(base.rgb, base.a);
   if (gi) {
     gi.useTemporalFiltering = false;
@@ -196,7 +200,7 @@ export function createGfx(
     },
     render(t: number) {
       const level = budget.level;
-      sky.update(camera, t, legacy ? level.fallback : level.sky);
+      sky.update(camera, t, lightweight ? level.fallback : level.sky);
       renderer.info.reset();
       pipeline.render();
       dirty = false;

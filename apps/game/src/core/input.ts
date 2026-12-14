@@ -85,6 +85,7 @@ export interface DeviceSource {
 /** The action state gameplay reads; devices come in through a DeviceSource. */
 export class Input {
   private readonly virtual = new Set<Action>();
+  private readonly taps = new Set<Action>();
   private held = new Set<Action>();
   private prev = new Set<Action>();
 
@@ -99,6 +100,8 @@ export class Input {
     this.prev = this.held;
     this.held = heldActions(this.bindings, keys, pads);
     for (const a of this.virtual) this.held.add(a);
+    for (const a of this.taps) this.held.add(a);
+    this.taps.clear();
   }
 
   isDown(action: Action): boolean {
@@ -118,5 +121,15 @@ export class Input {
   hold(action: Action, down: boolean): void {
     if (down) this.virtual.add(action);
     else this.virtual.delete(action);
+  }
+
+  /** One simulation step even if the pointer was released before the next tick. */
+  tap(action: Action): void {
+    this.taps.add(action);
+  }
+
+  clearVirtual(): void {
+    this.taps.clear();
+    this.virtual.clear();
   }
 }

@@ -1,8 +1,8 @@
 # Somewhere in the Clouds
 
-Pilot a steam courier through a miniature world of floating islands in this single-player flight sim for desktop browsers.
+Pilot a steam courier through a miniature world of floating islands in this single-player browser game.
 
-**[Play in your browser](https://georgevibing.github.io/somewhere-in-the-clouds/)** · Press **W** to fly or **T** for the scenic route.
+**[Play in your browser](https://georgevibing.github.io/somewhere-in-the-clouds/)** · Drag to steer on your phone, or tap **Scenic Flight** for a guided tour. On desktop, press **W** to fly or **T** for the tour.
 
 ![A red steam courier at Old Quay, with a passenger airship crossing the sunset above Brasswick](docs/screenshots/old-quay.webp)
 

@@ -30,13 +30,17 @@ export function orchard(
   sites: Site[],
   wood: MeshStandardNodeMaterial,
   foliage: MeshStandardNodeMaterial,
+  compact = false,
 ) {
   const positions: number[] = [],
     colors: number[] = [],
     coords: number[] = [],
     indices: number[] = [];
   // Reserve nine vertices per spray, about ten sprays on each of up to 19 clusters.
-  const leaves = sprigs(9 * 10 * 19 * sites.length);
+  const leaves = sprigs((compact ? 4 * 7 : 9 * 10) * 19 * sites.length);
+  // On phones generate the four corners directly. Keeping only a distant
+  // index buffer would still retain every intermediate vertex in memory.
+  const stride = compact ? 2 : 1;
   const farWood: number[] = [],
     farLeaves: number[] = [];
 
@@ -102,7 +106,7 @@ export function orchard(
     // a darker, cupped heart and a ragged, light-catching outer edge.
     function cluster(center: Vector3, direction: number, size: number, lift: number) {
       const hue = 0.027 + 0.25 * rand() + (0.42 * center.y) / 2.3;
-      const count = 8 + Math.floor(4 * rand());
+      const count = (compact ? 5 : 8) + Math.floor(4 * rand());
       const phase = tau * rand();
       for (let i = 0; i < count; i++) {
         const a = phase + 2.39996 * i;
@@ -127,14 +131,14 @@ export function orchard(
         const tint = low.clone().lerp(high, Math.min(1, hue + 0.45 * t - 0.25));
         const p = new Vector3(),
           n = new Vector3();
-        for (let j = 0; j <= 2; j++) {
+        for (let j = 0; j <= 2; j += stride) {
           const v = j / 2;
           edge.copy(half).applyAxisAngle(stem, roll * (0.25 + 1.13 * v));
           fold
             .crossVectors(edge, stem)
             .normalize()
             .multiplyScalar(length * (0.19 + t * 0.14));
-          for (let k = -1; k <= 1; k++) {
+          for (let k = -1; k <= 1; k += stride) {
             p.copy(center)
               .addScaledVector(axis, v)
               .addScaledVector(edge, k * (0.59 + 0.28 * v))
@@ -160,6 +164,13 @@ export function orchard(
               light,
               v * 0.018 * r,
             );
+            if (compact) {
+              if (j && k === 1) {
+                leaves.indices.push(b - 3, b - 2, b - 1, b - 1, b - 2, b);
+                if (i % 2 === 0) farLeaves.push(b - 3, b - 2, b - 1, b - 1, b - 2, b);
+              }
+              continue;
+            }
             if (j && k > -1) leaves.indices.push(b - 4, b - 3, b - 1, b - 1, b - 3, b);
             if (j === 2 && k === 1) farLeaves.push(b - 8, b - 6, b - 2, b - 2, b - 6, b);
           }

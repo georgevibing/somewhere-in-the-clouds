@@ -1,6 +1,14 @@
 # Flight and development guide
 
-[Play on GitHub Pages](https://georgevibing.github.io/somewhere-in-the-clouds/) in a desktop browser. For local development, follow the setup below.
+[Play on GitHub Pages](https://georgevibing.github.io/somewhere-in-the-clouds/) on a phone or computer. For local development, follow the setup below.
+
+## On a phone
+
+Tap **Start Flight**. Drag anywhere over the world or use the left stick to turn, climb or dive. Hold **Faster** or **Slow** to set your throttle. Release to keep that setting. Hold **Boost** for a burst of speed.
+
+Tap **Scenic Flight** on the title screen for the guided circuit. **Auto** flies straight to the docks during manual flight. Steer or change speed to take over. **View** cycles cameras. **Pause** opens settings and photo mode. Turn your phone sideways for a wider view.
+
+If a social app stops the game from loading, open the link directly in Safari or Chrome. iPhone and iPad start in WebGL2. On other devices you can [try WebGL2 directly](https://georgevibing.github.io/somewhere-in-the-clouds/?webgl=1).
 
 ## Start a flight
 
@@ -16,7 +24,7 @@ On Windows, use Git for Windows and run these commands in PowerShell from the re
 
 Use Ctrl+C to stop the foreground service. For a background server use `.\dev.cmd up -d`, `.\dev.cmd status` and `.\dev.cmd down`. The launcher selects ports for this checkout.
 
-Use a desktop browser with hardware acceleration. WebGPU runs on localhost or HTTPS. The game labels the WebGL2 fallback and the pause menu identifies the backend. No account or generation key is needed. The first gesture enables audio.
+Use a browser with hardware acceleration. WebGPU runs on localhost or HTTPS. The pause menu identifies the active renderer. No account or generation key is needed. The first gesture enables audio.
 
 **Graphics** defaults to **Auto**. It targets 60 fps by adjusting scene resolution, clouds and lighting during flight. Instruments and menus stay sharp independently. Press **Esc** to select a fixed preset. Low uses the fewest pixels, while Ultra can be demanding on a Retina display.
 

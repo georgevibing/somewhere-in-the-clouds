@@ -878,6 +878,300 @@
     }
   }
 }
+@layer touch {
+  #touch-guide {
+    display: none;
+  }
+  body.touch {
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --floor: calc(var(--safe-bottom) + 38px);
+    --pad: clamp(72px, 22vmin, 100px);
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+    #keyboard-guide,
+    #fallback {
+      display: none;
+    }
+    #touch-guide {
+      display: block;
+      line-height: 1.38;
+      p {
+        margin: 0.6em 0;
+      }
+    }
+    #tools {
+      right: calc(12px + var(--safe-right));
+      bottom: calc(12px + var(--safe-bottom));
+    }
+    #full,
+    #sound {
+      width: 44px;
+      height: 44px;
+    }
+    #fatal:not(:empty) {
+      left: calc(12px + var(--safe-left));
+      right: calc(12px + var(--safe-right));
+      bottom: var(--floor);
+      overflow-wrap: anywhere;
+    }
+    #notice {
+      bottom: calc(var(--floor) + var(--pad) + 10px);
+      white-space: nowrap;
+    }
+    /* Leave room for the home indicator and the creator link. */
+    .shade {
+      padding: calc(var(--safe-top) + 6px) var(--safe-right) calc(var(--safe-bottom) + 38px)
+        var(--safe-left);
+      touch-action: pan-y;
+    }
+    article {
+      max-height: 100%;
+      width: min(94%, 52em);
+      padding: 1em 1em 0;
+      overscroll-behavior: contain;
+      font-size: 15px;
+    }
+    #pause {
+      grid-template-rows: minmax(0, 1fr);
+    }
+    .columns {
+      gap: 0 1.4em;
+    }
+    article label {
+      min-height: 36px;
+    }
+    article input,
+    article select {
+      font-size: 16px;
+    }
+    input[type="range"] {
+      touch-action: none;
+    }
+    article footer {
+      position: sticky;
+      bottom: 0;
+      background: #0c2633;
+      margin: 0.8em -1em 0;
+      padding: 0.5em 0.6em 0.8em;
+    }
+    article footer button {
+      min-height: 44px;
+      font-size: 14px;
+      padding-inline: 0.42em;
+    }
+    #resume {
+      min-width: 6.35em;
+      font-size: 15px;
+    }
+  }
+  #touch-flight,
+  #touch-photo {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    touch-action: none;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    button {
+      touch-action: none;
+      pointer-events: auto;
+    }
+  }
+  #touch-photo {
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    gap: 10px;
+    padding-bottom: calc(var(--safe-bottom) + 44px);
+    .plate {
+      min-height: 44px;
+      font-size: 15px;
+    }
+  }
+  #touch-flight {
+    .utilities,
+    .thrust {
+      display: flex;
+      position: absolute;
+      border: 1px solid #eabb78;
+      box-shadow:
+        inset 0 0 0 1px #172a2c,
+        0 2px 6px #08161e88;
+      border-radius: 14px;
+      background: linear-gradient(#214556eb, #092331eb);
+    }
+    .utilities {
+      right: calc(8px + var(--safe-right));
+      top: calc(8px + var(--safe-top));
+      width: 184px;
+    }
+    .thrust {
+      right: calc(16px + var(--safe-right));
+      bottom: calc(var(--floor) + var(--pad) / 2);
+      transform: translateY(50%);
+      width: clamp(156px, 42vmin, 212px);
+    }
+    button {
+      flex: 1;
+      height: 44px;
+      flex-direction: column;
+      padding: 0;
+      border-radius: 13px;
+      font-size: 11px;
+      font-weight: 650;
+      text-shadow: 0 1px 2px #03151c;
+      gap: 2px;
+      transform: none;
+      filter: none;
+      transition: background-color 0.1s;
+      svg {
+        width: 19px;
+        height: 19px;
+        color: #ffda8b;
+      }
+    }
+    .thrust button {
+      height: 54px;
+      font-size: 13px;
+      svg {
+        height: 21px;
+        width: 21px;
+      }
+    }
+    #boost {
+      background: var(--enamel);
+      box-shadow: inset 0 0 0 1px #efc2819e;
+    }
+    button[aria-pressed="true"] {
+      background: #116e68;
+    }
+    button:is(:active, .held),
+    #boost:is(:active, .held) {
+      color: #241509;
+      background: #ffce7e;
+      text-shadow: none;
+      svg {
+        color: inherit;
+        filter: none;
+      }
+    }
+  }
+  #steer {
+    position: absolute;
+    bottom: var(--floor);
+    left: calc(16px + var(--safe-left));
+    width: var(--pad);
+    height: var(--pad);
+    border-radius: 50%;
+    background: radial-gradient(circle, #092331bd 52%, #09233199 53%, #214556d9);
+    border: 1px solid #eabb78;
+    box-shadow:
+      inset 0 0 0 2px #112934,
+      0 2px 6px #08161e88;
+    pointer-events: auto;
+    touch-action: none;
+    fill: #ffda8b;
+  }
+  #stick {
+    position: absolute;
+    inset: 31%;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle, #305969 25%, #0c2b38 47%, #2e1606 51%, transparent 54%), var(--brass);
+    box-shadow: 0 2px 3px #03151c;
+  }
+  @media (min-width: 660px) {
+    body.touch {
+      --floor: calc(var(--safe-bottom) + 12px);
+    }
+  }
+  @media (max-width: 355px) {
+    #touch-flight .utilities {
+      width: 160px;
+      right: calc(4px + var(--safe-right));
+    }
+    #touch-flight .utilities button {
+      font-size: 10px;
+    }
+  }
+  @media (max-width: 560px) {
+    body.touch {
+      #tools {
+        top: calc(12px + var(--safe-top));
+        bottom: auto;
+      }
+      .dispatch {
+        --key-height: 46px;
+      }
+      .bill {
+        top: 49%;
+      }
+    }
+  }
+  @media (orientation: landscape) and (max-height: 475px) {
+    body.touch {
+      #loading {
+        --panel: clamp(176px, 62dvh, 284px);
+        --center: max(22%, var(--safe-left) + var(--panel) / 2 + 8px);
+      }
+      .bill {
+        top: 46%;
+      }
+      #menu,
+      #progress {
+        width: max(84%, 182px);
+      }
+      .dispatch {
+        --key-height: 40px;
+        --gap: 7px;
+      }
+      .result img {
+        display: none;
+      }
+      .result .plate,
+      .result .link {
+        min-height: 44px;
+      }
+    }
+  }
+  /* In-app browser bars can leave less height than the title and menu need. */
+  @media (orientation: landscape) and (max-height: 310px) {
+    body.touch {
+      .bill {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 3vw;
+        width: auto;
+        left: var(--safe-left);
+        right: calc(var(--safe-right) + 60px);
+        top: calc((100% - var(--safe-bottom) - 32px) / 2);
+        transform: translateY(-50%);
+      }
+      h1 {
+        width: min(36vw, 72dvh);
+        margin: 0;
+      }
+      #menu,
+      #progress {
+        width: 184px;
+      }
+      #tools {
+        top: auto;
+        flex-direction: column;
+      }
+      #loss {
+        align-items: safe center;
+      }
+    }
+  }
+}
 [hidden] {
   display: none;
 }

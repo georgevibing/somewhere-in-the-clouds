@@ -55,7 +55,7 @@ function sash() {
   return mesh.finish();
 }
 
-export function mouldings(arch: Shape) {
+export function mouldings(arch: Shape, compact = false) {
   // Reverse the foot print so the winding faces out when lofting upwards along Y.
   const foot = [
     new Vector2(-0.5, -0.38),
@@ -69,7 +69,7 @@ export function mouldings(arch: Shape) {
   ];
   const upright = (rows: Course[]) => profile(foot, rows, true);
   const opening = arch
-    .getPoints(7)
+    .getPoints(compact ? 2 : 7)
     .slice(0, -1)
     .map((p) => p.subScalar(0.5));
   // Local datum is the glass itself. The rebate overlaps its perimeter,

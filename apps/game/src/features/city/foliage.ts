@@ -23,8 +23,7 @@ import { randomStream, tau } from './foundry';
 
 // Eight small painted studies. Four sprays of leaves above four kinds of
 // meadow growth, sharing one alpha-tested material and a single mip chain.
-function foliageMap() {
-  const size = 512;
+function foliageMap(size: number) {
   const pixels = new Uint8ClampedArray(4 * size * 2 * size * 4);
   const rand = randomStream(37129);
   type Ink = [number, number, number];
@@ -54,7 +53,7 @@ function foliageMap() {
       light: number,
       stem = false,
     ) {
-      // Draw in a 256-unit tile at double resolution for near passes.
+      // Draw in a 256-unit tile, doubled for close desktop passes.
       const scale = size / 256;
       x *= scale;
       y *= scale;
@@ -185,12 +184,12 @@ function foliageMap() {
   return map;
 }
 
-export function foliage() {
+export function foliage(compact = false) {
   const time = uniform(0);
   const material = new MeshStandardNodeMaterial({
     vertexColors: true,
     roughness: 0.93,
-    map: foliageMap(),
+    map: foliageMap(compact ? 256 : 512),
     side: DoubleSide,
     alphaTest: 0.31,
     alphaToCoverage: true,

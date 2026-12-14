@@ -26,11 +26,12 @@ export async function buildScene(
   settings: Settings,
   ironwork: Ironwork,
   cloth: Promise<LinenPixels>,
+  touch = false,
 ) {
   const scene = new Scene();
   const camera = new PerspectiveCamera(48, 16 / 9, 0.16, 5100);
   const ship = createAircraft();
-  const city = createCity(ironwork, camera.position);
+  const city = createCity(ironwork, camera.position, touch);
   const traffic = createTraffic(await cloth);
   const player = new Player(city.boxes, traffic.bodies);
   const plume = steam(ship.root, traffic.smoke, city.smoke);
@@ -52,7 +53,8 @@ export async function buildScene(
     far: 170,
   });
   sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.mapSize.set(2048, 2048);
+  const shadowSize = touch ? 1024 : 2048;
+  sun.shadow.mapSize.set(shadowSize, shadowSize);
   sun.shadow.bias = -0.0002;
   sun.shadow.normalBias = 0.018;
   sun.shadow.radius = 2;
@@ -76,7 +78,7 @@ export async function buildScene(
     fill,
     new HemisphereLight(0xdeefff, 0xc49991, 0.5),
   );
-  const rig = new FlightCamera(city.boxes.concat(city.occluders), traffic.bodies, settings);
+  const rig = new FlightCamera(city.boxes.concat(city.occluders), traffic.bodies, settings, touch);
   const sunOffset = new Vector3(-41, 34, -66);
 
   // The player owns the physics poses. These snapshots carry the other

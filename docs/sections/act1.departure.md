@@ -4,6 +4,8 @@ Fly from the old quay to Brasswick Docks. The title holds at time zero. Starting
 
 ## Shots
 
+For touch review, also capture S1 and S2 at 390 × 664 and 844 × 318 CSS pixels with an iPhone user agent and touch enabled. At 0, 2 and 5 seconds check both wingtips, the bearing marker and separation between the instruments and the controls. Rotate during pause, resume, steer with one thumb and adjust thrust with the other.
+
 | Shot | Beat | Framing | Action | Command |
 |---|---|---|---|---|
 | S1 | DEPARTURE | 16:9, 48° vertical FOV, eye at world origin, horizon 42%, amber backlight from left | Read the pilot and port, follow the compass east of north | `./dev run game capture --id act1.departure --at 0` |

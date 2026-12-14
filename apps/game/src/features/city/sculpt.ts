@@ -60,7 +60,7 @@ function turned(profile: [number, number][], sides = 12, flutes = 0) {
   return shape;
 }
 
-function casement() {
+function casement(compact: boolean) {
   const arch = new Shape();
   arch.moveTo(0.04, 0);
   arch.lineTo(0.96, 0);
@@ -81,11 +81,11 @@ function casement() {
   trim.lineTo(-0.5, 0.2);
   trim.closePath();
   return {
-    ...mouldings(arch),
+    ...mouldings(arch, compact),
     trim: new ExtrudeGeometry(trim, { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5),
     stud: new CylinderGeometry(0.9, 1, 1, 8).rotateX(Math.PI / 2),
     arch: frame.translate(-0.5, -0.5, -0.5),
-    pane: new ShapeGeometry(arch, 6).translate(-0.5, -0.5, 0),
+    pane: new ShapeGeometry(arch, compact ? 2 : 6).translate(-0.5, -0.5, 0),
   };
 }
 
@@ -163,7 +163,7 @@ function basalt() {
   return shape;
 }
 
-export function sculptedMoulds() {
+export function sculptedMoulds(compact = false) {
   function keep(sides: number, wraps: number, courses: number) {
     const wall = turned(
       [
@@ -188,7 +188,7 @@ export function sculptedMoulds() {
     return wall;
   }
   return {
-    ...casement(),
+    ...casement(compact),
     ...berthMoulds(),
     ...roofMoulds(),
     ...stationMoulds(),

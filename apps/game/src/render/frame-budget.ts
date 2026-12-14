@@ -10,9 +10,15 @@ const levels = [
   { pixels: 8_294_400, ratio: 1.75, sky: 126, fallback: 54, gi: 0.5, slices: 3, steps: 8 },
 ] as const;
 const HIGH = levels[3];
+// Even short-lived full-resolution targets add up on a high-DPR phone.
+const touchLevels = levels.map((level) => ({
+  ...level,
+  pixels: Math.min(level.pixels, 540_000),
+  ratio: Math.min(level.ratio, 1.25),
+}));
 
 export function drawingRatio(
-  level: (typeof levels)[number],
+  level: { pixels: number; ratio: number },
   width: number,
   height: number,
   dpr: number,
@@ -30,13 +36,16 @@ export class FrameBudget {
   private recovery = 5;
   private automatic = true;
 
+  constructor(private readonly touch = false) {}
+
   get level() {
-    return levels[this.index] ?? HIGH;
+    return (this.touch ? touchLevels : levels)[this.index] ?? HIGH;
   }
 
   select(quality: number) {
     this.index = [0, 1, 3, 4, 3][quality] ?? 3;
     this.automatic = quality === AUTO;
+    if (this.touch && this.automatic) this.index = 2;
     this.elapsed = this.frames = this.steady = this.probation = 0;
     this.recovery = 5;
   }
@@ -58,7 +67,7 @@ export class FrameBudget {
       return true;
     }
     this.probation = Math.max(0, this.probation - span);
-    if (this.index >= 3) return false;
+    if (this.index >= (this.touch ? 2 : 3)) return false;
     this.steady = mean <= 1 / 58 ? this.steady + span : 0;
     if (this.steady < this.recovery) return false;
     this.index++;

@@ -61,6 +61,7 @@ export class FlightCamera {
     boxes: Obstacle[],
     private readonly traffic: Body[],
     private readonly settings: Settings,
+    private readonly touch = false,
   ) {
     this.clearance = new CameraClearance(boxes, traffic);
   }
@@ -182,12 +183,21 @@ export class FlightCamera {
     this.clearance.clip(focus, eye, alpha);
     const dx = eye.x - focus.x;
     const dz = eye.z - focus.z;
+    // On a narrow viewport preserve the wingspan and bring the fuselage
+    // back towards the centre. Leave the collision-tested eye untouched.
+    const aspect = this.touch ? camera.aspect : 16 / 9;
+    const wide = smoothstep(aspect, 0.68, 1.56);
     camera.rotation.set(
       Math.atan2(focus.y - eye.y, Math.hypot(dx, dz)) + lerp(a.pitchTrim, b.pitchTrim, alpha),
-      Math.atan2(dx, dz) + lerp(a.yawTrim, b.yawTrim, alpha),
+      Math.atan2(dx, dz) + lerp(a.yawTrim, b.yawTrim, alpha) * wide,
       this.settings.reduced ? 0 : lerp(a.roll, b.roll, alpha),
       'YXZ',
     );
-    camera.fov = this.settings.fov + (this.settings.reduced ? 0 : lerp(a.zoom, b.zoom, alpha));
+    const fov = this.settings.fov + (this.settings.reduced ? 0 : lerp(a.zoom, b.zoom, alpha));
+    camera.fov = fov;
+    if (aspect < 1.5) {
+      const span = Math.tan(MathUtils.degToRad(fov / 2)) * (1.5 / aspect);
+      camera.fov = Math.min(115, MathUtils.radToDeg(2 * Math.atan(span)));
+    }
   }
 }

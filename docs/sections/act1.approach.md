@@ -20,6 +20,8 @@ The section owns its registry entry and the arrival conditions in `features/sect
 
 ## Shots
 
+Repeat A1 and A2 on a touch viewport in both orientations. Check that the speed, target distance and slowdown instruction remain legible above the approach. At the ring, the delivery prompt should offer takeoff without a keyboard.
+
 Use the default chase camera, High preset, 16:9 crop and the same lighting as departure. Traffic and cloud phase restart on warp, so compare a direct warp to another direct warp.
 
 | ID | Time | Command from the repository root |

@@ -20,6 +20,7 @@ export function instruments(
   portraitArt: HTMLImageElement,
   flinchArt: HTMLImageElement,
   traffic: readonly import('three/webgpu').Object3D[],
+  touch = false,
 ) {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('No 2D context');
@@ -44,6 +45,9 @@ export function instruments(
   const wear = c.createPattern(tile, 'repeat') ?? 'transparent';
   const face = '#dfb774';
   const movement = motion();
+  let safeLeft = 0,
+    safeRight = 0,
+    safeTop = 0;
 
   let layout = 0,
     width = 0,
@@ -58,7 +62,22 @@ export function instruments(
     const ratio = Math.min(2, devicePixelRatio, Math.max(1, budget));
     const w = Math.max(1, Math.floor(innerWidth * ratio));
     const h = Math.max(1, Math.floor(innerHeight * ratio));
-    const next = Math.min(w / 1672, h / 941) * settings.hudScale;
+    if (touch) {
+      const style = getComputedStyle(document.body);
+      const inset = (edge: string) =>
+        Number.parseFloat(style.getPropertyValue(`--safe-${edge}`)) || 0;
+      safeLeft = inset('left');
+      safeRight = inset('right');
+      safeTop = inset('top');
+    }
+    const available = innerWidth - safeLeft - safeRight;
+    const next = touch
+      ? ratio *
+        Math.min(
+          0.44 * settings.hudScale,
+          Math.max(0.32, (available - (innerWidth > 355 ? 198 : 170)) / 376),
+        )
+      : Math.min(w / 1672, h / 941) * settings.hudScale;
     if (density === ratio && canvas.width === w && canvas.height === h && scale === next) return;
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
@@ -858,6 +877,54 @@ export function instruments(
                   : 'Align with the landing ring'
                 : 'Land at Brasswick Docks';
   }
+  // Keep the instrument artwork cached at its own scale, and paint the
+  // readouts in CSS pixels. Thumb controls occupy the two lower corners.
+  function drawTouch(camera: import('three/webgpu').PerspectiveCamera) {
+    const available = innerWidth - safeLeft - safeRight;
+    const center = safeLeft + available / 2;
+    const spread = available >= 682;
+    const y = safeTop + (spread ? 31 : Math.max(75, (145 * scale) / density + 13));
+    c.save();
+    c.translate((safeLeft * density) / scale, (safeTop * density) / scale);
+    bars(Math.round(health * 240) / 240, p.steam, Math.round(trail * 240) / 240);
+    cameo(Math.min(1, Math.round(flinch * 60) / 6));
+    c.setTransform(density, 0, 0, density, 0, 0);
+    const speed = Math.round(p.speed * 3.6);
+    const altitude = Math.round(1542 + p.pos.y);
+    const left = safeLeft + (145 * scale) / density;
+    const baseline = safeTop + (85 * scale) / density + 8;
+    shadow();
+    label(`${speed} km/h`, left, baseline, 13, 'left');
+    if (available >= 380) label(`${altitude} m`, left + 69, baseline, 12, 'left', gold);
+    shadow(false);
+    const destination = p.destination;
+    const range = Math.round(destination.distanceTo(p.pos));
+    const heading = wrap(bearing(destination.x - p.pos.x, destination.z - p.pos.z) - p.heading);
+    const direction = Math.abs(heading) < 0.22 ? '' : heading < 0 ? '← ' : '→ ';
+    const order = p.docked
+      ? 'Delivery complete · Tap Faster to fly'
+      : p.cleared || p.outside
+        ? instruction()
+        : `${instruction()}  ·  ${direction}${range} m`;
+    const text = ttl > 0 ? message : order;
+    const limit = spread ? available - 400 : available - 18;
+    c.font = '680 14px Fraunces, Georgia, serif';
+    const size = Math.min(14, (14 * (limit - 28)) / Math.max(1, c.measureText(text).width));
+    c.font = `680 ${size}px Fraunces, Georgia, serif`;
+    const span = c.measureText(text).width + 26;
+    box(center - span / 2, y - 14, span, 28, 14, '#0c222edb', ttl > 0 ? accent : '#efc281ad', 1);
+    label(text, center, y, size);
+    if (!p.dead && !p.cleared && !p.touring && p.distance > 8) {
+      tip.copy(destination);
+      tip.y -= 2.45;
+      tip.project(camera);
+      const v = ((1 - tip.y) * innerHeight) / 2;
+      if (tip.z < 1 && tip.z > 0 && Math.abs(tip.x) < 0.9 && v > y + 26 && v < innerHeight - 55) {
+        diamond(((1 + tip.x) * innerWidth) / 2, v, 0.62);
+      }
+    }
+    c.restore();
+  }
   function draw(camera: import('three/webgpu').PerspectiveCamera) {
     if (!canvas.width || !canvas.height) return;
     c.setTransform(scale, 0, 0, scale, 0, 0);
@@ -884,6 +951,7 @@ export function instruments(
       c.fillStyle = flash;
       c.fillRect(0, 0, width, height);
     }
+    if (touch) return drawTouch(camera);
     const kick = settings.reduced ? 0 : p.impact ** 2 * Math.sin((1 - p.impact) * 12);
     const mend = Math.max(0, p.repair - 11);
     slide(

@@ -14,12 +14,17 @@ export function controls(
   hud: ReturnType<typeof instruments>,
   changed: (key: keyof Settings) => void,
   backend: string,
-  flight: { launch(action: 'accelerate' | 'interact' | 'tour'): void; reset(home: boolean): void },
+  flight: {
+    launch(action: 'accelerate' | 'interact' | 'tour'): void;
+    reset(home: boolean): void;
+    hold(action: 'accelerate' | 'slow' | 'boost', down: boolean): void;
+    tap(action: 'repair' | 'interact' | 'camera'): void;
+  },
 ) {
   menuMotion(settings);
   let hide = new URLSearchParams(location.search).has('clean'),
     photo = false,
-    drag = false;
+    drag: number | null = null;
   // Keep clean captures free of overlays. Photo exports already use only the 3D canvas.
   byId('creator').hidden = hide;
   let startX = 0,
@@ -29,6 +34,11 @@ export function controls(
     loss = byId('loss');
   const game = byId('game'),
     instruments = byId('hud');
+  const touch = document.body.classList.contains('touch');
+  const deck = byId('touch-flight'),
+    stick = byId('stick'),
+    auto = byId('touch-auto'),
+    photoTools = byId('touch-photo');
   let title = true,
     loaded = false,
     menu = false,
@@ -80,12 +90,14 @@ export function controls(
     if (!mute) audio.chime();
   };
   function fullscreen() {
+    if (!document.fullscreenEnabled) return notice('Fullscreen unavailable');
     if (document.fullscreenElement) void document.exitFullscreen();
     else
       void document.documentElement
         .requestFullscreen()
         .catch(() => notice('Fullscreen unavailable'));
   }
+  byId('full').hidden = !document.fullscreenEnabled;
   byId('full').onclick = () => {
     unlock();
     audio.chime();
@@ -104,7 +116,8 @@ export function controls(
   byId('start').onclick = () => launch('accelerate');
   byId('scenic').onclick = () => launch('tour');
   function reset(home: boolean) {
-    lost = menu = photo = drag = false;
+    lost = menu = photo = false;
+    releaseControls();
     byId('menu').inert = byId('tools').inert = false;
     cover.style.pointerEvents = '';
     reveal(pause, false);
@@ -120,8 +133,7 @@ export function controls(
   const panel = (show: boolean) => {
     menu = show;
     if (show && !title) hud.press(3);
-    drag = false;
-    p.steerX = p.steerY = 0;
+    releaseControls();
     byId('paused').textContent = title ? 'Settings' : 'Flight Paused';
     byId('resume').textContent = title ? 'Back' : 'Resume';
     byId('restart').hidden = byId('photo').hidden = title;
@@ -130,15 +142,19 @@ export function controls(
     reveal(pause, show);
     loop.paused = title || show;
     audio.chime(show ? 'pause' : 'resume');
-    if (show) byId('resume').focus();
-    else byId(title ? 'settings' : 'game').focus();
+    if (show) {
+      byId('resume').focus({ preventScroll: true });
+      pause.querySelector('article')?.scrollTo(0, 0);
+    } else byId(title ? 'settings' : 'game').focus();
   };
   byId('settings').onclick = () => {
     unlock();
     panel(true);
   };
   for (const button of document.querySelectorAll('button')) {
-    button.addEventListener('pointerenter', () => audio.chime('hover'));
+    button.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'mouse') audio.chime('hover');
+    });
   }
   pause.addEventListener('change', () => audio.chime());
   pause.querySelector('summary')?.addEventListener('click', () => audio.chime());
@@ -151,8 +167,9 @@ export function controls(
       return;
     }
     if (menu) panel(false);
+    releaseControls();
     audio.chime('camera');
-    notice('Enter to save  ·  P to return');
+    if (!touch) notice('Enter to save  ·  P to return');
     photo = true;
     loop.paused = true;
   }
@@ -222,14 +239,24 @@ export function controls(
     if (e.code === 'KeyF') fullscreen();
   }
   window.addEventListener('keydown', key, true);
-  game.addEventListener('pointerdown', (e) => {
-    if (title || menu || p.dead) return;
+  function centerStick() {
+    drag = null;
+    p.steerX = p.steerY = 0;
+    if (touch) stick.style.transform = '';
+  }
+  const releases: (() => void)[] = [];
+  function releaseControls() {
+    centerStick();
+    for (const release of releases) release();
+  }
+  function steer(e: PointerEvent) {
+    if (title || menu || p.dead || drag !== null) return;
     audio.unlock();
     if (photo) {
       requested = true;
       return;
     }
-    const idx = hide ? -1 : hud.action(e.clientX, e.clientY);
+    const idx = hide || touch ? -1 : hud.action(e.clientX, e.clientY);
     if (idx !== -1) {
       if (idx === 3) panel(true);
       else {
@@ -242,21 +269,77 @@ export function controls(
     startX = e.clientX;
     startY = e.clientY;
     game.setPointerCapture(e.pointerId);
-    drag = true;
-  });
+    drag = e.pointerId;
+  }
+  game.addEventListener('pointerdown', steer);
   game.addEventListener('pointermove', (e) => {
-    const idx = hide || photo || drag ? -1 : hud.action(e.clientX, e.clientY);
+    if (touch) {
+      if (e.pointerId !== drag) return;
+      // Start at the thumb's actual landing point. A small dead zone keeps
+      // a resting thumb from taking the aircraft out of assisted flight.
+      const x = e.clientX - startX;
+      const y = startY - e.clientY;
+      const d = Math.hypot(x, y);
+      const strength = Math.min(1, Math.max(0, (d - 4) / 42)) / Math.max(1, d);
+      p.steerX = x * strength;
+      p.steerY = y * strength;
+      stick.style.transform = `translate(${p.steerX * 78}%, ${-p.steerY * 78}%)`;
+      return;
+    }
+    const idx = hide || photo || drag !== null ? -1 : hud.action(e.clientX, e.clientY);
     if (hud.hover(idx) && idx >= 0) audio.chime('hover');
-    game.style.cursor = idx >= 0 ? 'pointer' : drag ? 'grabbing' : '';
-    if (!drag) return;
+    game.style.cursor = idx >= 0 ? 'pointer' : drag !== null ? 'grabbing' : '';
+    if (e.pointerId !== drag) return;
     p.steerX = (e.clientX - startX) / 120;
     p.steerY = (startY - e.clientY) / 100;
   });
-  game.addEventListener('lostpointercapture', () => {
-    drag = false;
-    p.steerX = p.steerY = 0;
-  });
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+    game.addEventListener(event, (e) => {
+      if (drag === e.pointerId) centerStick();
+    });
+  }
+  if (touch) {
+    game.setAttribute('aria-label', 'Somewhere in the Clouds. Drag to turn, climb or dive.');
+    byId('steer').onpointerdown = steer;
+    byId('touch-pause').onclick = () => panel(true);
+    byId('touch-repair').onclick = () => flight.tap('repair');
+    byId('touch-camera').onclick = () => flight.tap('camera');
+    auto.onclick = () => flight.tap('interact');
+    byId('exit-photo').onclick = togglePhoto;
+    byId('save-photo').onclick = () => {
+      requested = true;
+    };
+    // Each button owns a separate pointer, so lifting the throttle thumb
+    // never interrupts a bank held with the other hand.
+    for (const action of ['accelerate', 'slow', 'boost'] as const) {
+      const button = byId(action);
+      let owner: number | null = null;
+      button.onpointerdown = (e) => {
+        if (owner !== null || loop.paused || p.dead) return;
+        button.setPointerCapture(e.pointerId);
+        owner = e.pointerId;
+        button.classList.add('held');
+        flight.hold(action, true);
+      };
+      const release = () => {
+        if (owner === null) return;
+        owner = null;
+        button.classList.remove('held');
+        flight.hold(action, false);
+      };
+      releases.push(release);
+      button.onpointerup =
+        button.onpointercancel =
+        button.onlostpointercapture =
+          (e) => {
+            if (owner === e.pointerId) release();
+          };
+    }
+    window.addEventListener('resize', releaseControls);
+    window.addEventListener('blur', releaseControls);
+  }
   document.addEventListener('visibilitychange', () => {
+    if (document.hidden) releaseControls();
     if (document.hidden && !loop.paused && p.active) panel(true);
   });
   byId('resume').onclick = () => panel(false);
@@ -338,6 +421,15 @@ export function controls(
       else if (title && !menu) launch('accelerate');
     }
     lastConfirm = confirm;
+    if (touch) {
+      const off = title || menu || photo || p.dead || hide;
+      if (deck.hidden !== off) {
+        deck.hidden = off;
+        if (off) releaseControls();
+      }
+      if (photoTools.hidden === photo) photoTools.hidden = !photo;
+      if (auto.ariaPressed !== String(p.assist)) auto.ariaPressed = String(p.assist);
+    }
     if (title) return;
     if (p.deathTime >= 1.15 && !lost) {
       lost = loop.paused = true;
