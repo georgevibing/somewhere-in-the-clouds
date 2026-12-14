@@ -1,0 +1,92 @@
+import { expect, test } from '@playwright/test';
+import { waitReady, watchErrors } from './harness';
+
+test('manual takeoff, bank and boost, pause, resize and resume', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.addInitScript(() => {
+    const key = 'somewhere-in-the-clouds:settings';
+    // The init script also runs on reload. Preserve the player's changes.
+    if (localStorage.getItem(key) === null) {
+      localStorage.setItem(key, JSON.stringify({ v: 1, data: { reduced: true } }));
+    }
+  });
+  await page.goto('./?fixed-fps=60');
+  const initial = await waitReady(page);
+  await page.keyboard.down('w');
+  await page.waitForFunction(() => Number(window.__game?.speed) > 10);
+  await page.keyboard.up('w');
+  await page.keyboard.down('a');
+  await page.keyboard.down('Space');
+  await page.waitForFunction(
+    () => Number(window.__game?.heading) < 0 && Number(window.__game?.speed) > 30,
+  );
+  await page.keyboard.up('a');
+  await page.keyboard.up('Space');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#pause')).toBeVisible();
+  await expect(page.locator('#reduced')).toBeChecked();
+  await expect(page.locator('#credits')).toContainText('Somewhere in the Clouds');
+  const paused = await waitReady(page);
+  expect(paused.z).toBeLessThan(initial.z ?? 0);
+  await page.setViewportSize({ width: 1152, height: 768 });
+  await page.selectOption('#quality', '1');
+  await page.uncheck('#reduced');
+  expect(
+    await page.evaluate(() => localStorage.getItem('somewhere-in-the-clouds:settings')),
+  ).toBeTruthy();
+  expect((await waitReady(page)).time).toBe(paused.time);
+  await page.click('#resume');
+  await waitReady(page, { minTime: paused.time + 0.1 });
+  await page.keyboard.press('h');
+  await expect(page.locator('#hud')).toBeHidden();
+  await page.keyboard.press('h');
+  await expect(page.locator('#hud')).toBeVisible();
+  await page.keyboard.press('p');
+  await expect(page.locator('#hud')).toBeHidden();
+  const download = page.waitForEvent('download');
+  await page.keyboard.press('Enter');
+  const photo = await download;
+  expect(photo.suggestedFilename()).toBe('somewhere-in-the-clouds.png');
+  const stream = await photo.createReadStream();
+  let size = 0;
+  for await (const chunk of stream) size += chunk.length;
+  expect(size).toBeGreaterThan(50000);
+  await page.keyboard.press('p');
+  await expect(page.locator('#hud')).toBeVisible();
+  await page.reload();
+  await waitReady(page);
+  await expect(page.locator('#quality')).toHaveValue('1');
+  await expect(page.locator('#reduced')).not.toBeChecked();
+  expect(errors).toEqual([]);
+});
+
+test('a missed approach has consequences and the pilot can repair', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('./?warp=act1.approach&capture=1');
+  await waitReady(page);
+  await page.keyboard.down('w');
+  await page.evaluate(() => window.__game?.advanceTo?.(13));
+  await page.keyboard.up('w');
+  const hit = await waitReady(page);
+  expect(hit.health).toBeLessThan(1);
+  expect(hit.health).toBeGreaterThan(0);
+  await page.keyboard.press('1');
+  await page.evaluate(() => window.__game?.advanceTo?.(13.1));
+  expect((await waitReady(page)).health).toBeGreaterThan(hit.health ?? 1);
+  expect(errors).toEqual([]);
+});
+
+test('the scenic flight crosses cloud and arrives undamaged', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('./?capture=1&tour=1&autopilot=1');
+  await waitReady(page);
+  await page.evaluate(() => window.__game?.advanceTo?.(22));
+  const cloud = await waitReady(page);
+  expect(cloud.cloud).toBeGreaterThan(0.1);
+  await page.evaluate(() => window.__game?.advanceTo?.(350));
+  const arrival = await waitReady(page);
+  expect(arrival.beat).toBe('DOCKED');
+  expect(arrival.health).toBe(1);
+  expect(arrival.done).toBe(true);
+  expect(errors).toEqual([]);
+});

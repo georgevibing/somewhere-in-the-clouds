@@ -1,0 +1,61 @@
+# Flight and development guide
+
+## Start a flight
+
+Install Git with Git LFS, Python 3.8+, Node.js 22.12+ and pnpm 12.29.0. Run `git lfs install` before cloning. If you already cloned without LFS, install it and run `git lfs pull` from the repository root.
+
+On Windows, use Git for Windows and run these commands in PowerShell from the repository root. On macOS and Linux, use `./dev` in place of `.\dev.cmd`. Setup installs the pinned dependencies and Playwright's browser. Skip setup on subsequent launches.
+
+```powershell
+.\dev.cmd doctor
+.\dev.cmd setup
+.\dev.cmd up --open
+```
+
+Use Ctrl+C to stop the foreground service. For a background server use `.\dev.cmd up -d`, `.\dev.cmd status` and `.\dev.cmd down`. The launcher selects ports for this checkout.
+
+Use a desktop browser with hardware acceleration. WebGPU runs on localhost or HTTPS. The game labels the WebGL2 fallback and the pause menu identifies the backend. No account or generation key is needed. The first gesture enables audio.
+
+## Flight controls
+
+| Control | Action |
+|---|---|
+| T at Old Quay | Start the scenic circuit, about 5 min 33 s |
+| E or 2 | Toggle direct assistance. During a tour, press once to disengage and again to go directly to the docks. |
+| W / S | Launch, raise throttle or ease off |
+| A / D or left / right | Bank and turn |
+| Up / down | Climb or dive |
+| Drag on the scene | Steer in two axes. Release to level out. |
+| Space | Spend steam for a short boost |
+| 1 | Repair when damaged, with a 12 s cooldown |
+| 3 or C | Switch among chase, orbit and close chase |
+| Esc | Pause, change graphics, audio, HUD, sensitivity, camera and motion options |
+| F / H | Toggle fullscreen or instruments |
+| P | Freeze in photo mode. Click or press Enter to save a PNG. Press P or Esc to return. |
+| F9 in development | Jump between Old Quay and the dock approach |
+
+Follow the top compass and gold marker. The chart rotates with the aircraft. Slow below 50 km/h and cross the glowing ring about 5 m above the platform. Press W after docking to turn on the mooring and launch into free flight. Manual steering or throttle takes over from assistance. The direct guidance aims straight toward the dock, so line up with a clear approach when re-engaging it from elsewhere.
+
+## Development
+
+```powershell
+.\dev.cmd gate
+.\dev.cmd run game build
+.\dev.cmd run game benchmark
+.\dev.cmd run game benchmark -- --flight
+.\dev.cmd run game benchmark -- --route
+.\dev.cmd run game benchmark -- --webgl
+.\dev.cmd run game autopilot --id act1.departure
+.\dev.cmd run game capture --id act1.departure --at 0 -- --size=1672x941
+.\dev.cmd run game capture --id act1.departure --at 7,22,32,118,295,334 --autopilot -- --tour
+```
+
+Serve the static site in `apps/game/dist/` over HTTPS. Relative URLs support a subdirectory. The build includes the project's [MIT license](../LICENSE) and the [Three.js notice](../apps/game/public/licenses/three-LICENSE.txt). Development-only tools are stripped at build time. The gate checks lint, tests, build, browser smoke tests and registration of assets. CI uses the workspace lockfile.
+
+- [Agent guide](../AGENTS.md) and [client guide](../apps/game/AGENTS.md)
+- [Design](design/GAME_PLOT.md) and [art direction](design/GAME_ART_DIRECTION.md)
+- [Architecture](architecture.md), [stack and pins](adr/0002-engine-and-stack.md) and [rendering decisions](RENDERING_RESEARCH.md)
+- [Asset workflow](ASSET_PIPELINE.md), [registry](../licenses/asset_licenses.json), [credits](../licenses/ATTRIBUTION.md) and [generation costs](../licenses/GENERATION_COSTS.json)
+- [Performance](PERFORMANCE.md), [visual review](VISUAL_QA.md) and [remaining work](NEXT_STEPS.md)
+
+This playable bootstrap uses modeled geometry and procedural materials. The small art kit, approximate collision shapes and finite travel region leave room for further production work.

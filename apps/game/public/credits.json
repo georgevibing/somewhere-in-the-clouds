@@ -1,0 +1,15 @@
+{
+  "_generated": "by tools/assets/registry.py from licenses/asset_licenses.json; do not edit",
+  "required": [
+    {
+      "title": "Three.js r187",
+      "author": "Three.js authors",
+      "license": "MIT",
+      "source": "https://github.com/mrdoob/three.js/tree/r187",
+      "credit": "Three.js, copyright 2010–2026 Three.js authors. MIT license.",
+      "license_file": "licenses/three-LICENSE.txt"
+    }
+  ],
+  "third_party": [],
+  "ai_tools": []
+}

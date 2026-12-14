@@ -1,0 +1,289 @@
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {
+  BoxGeometry,
+  Color,
+  CylinderGeometry,
+  DataTexture,
+  Group,
+  InstancedBufferAttribute,
+  InstancedMesh,
+  LinearFilter,
+  LinearMipMapLinearFilter,
+  type Matrix4,
+  MeshBasicNodeMaterial,
+  MeshStandardNodeMaterial,
+  Object3D,
+  RepeatWrapping,
+  SphereGeometry,
+  TorusGeometry,
+  Vector3,
+} from 'three/webgpu';
+import { cedar, firedBrick, shale, verdigris } from './glazes';
+import type { Ironwork } from './ironwork';
+import { sculptedMoulds } from './sculpt';
+import { windows } from './windows';
+
+export const iron = 0x323137,
+  bronze = 0x93603c,
+  gild = 0xe6a45e,
+  roof = 0x346065,
+  brick = 0x75463b,
+  wood = 0x985e3e,
+  red = 0x922f2e,
+  amber = 0xff6916,
+  yellow = 0xffa53e;
+export const tau = Math.PI * 2;
+export type Point = [number, number, number];
+type Coat = 'glow' | 'glass' | 'paint' | 'metal' | 'rock' | 'brick' | 'tile' | 'timber';
+type Shape = keyof ReturnType<typeof moulds>;
+type Batch = { shape: Shape; coat: Coat; instances: { tint: Color; matrix: Matrix4 }[] };
+
+export function randomStream(seed: number) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
+
+function moulds(ironwork?: Ironwork) {
+  return {
+    ...ironwork,
+    box: new BoxGeometry(),
+    plank: new RoundedBoxGeometry(1, 1, 1, 1, 0.065),
+    rod: new CylinderGeometry(1, 1, 1, 10),
+    drum: new CylinderGeometry(1, 1, 1, 16),
+    bell: new CylinderGeometry(0.66, 1, 1, 12),
+    cap: new CylinderGeometry(1, 0.72, 1, 10),
+    cone: new CylinderGeometry(0.045, 1, 1, 10),
+    dome: new SphereGeometry(1, 14, 6, 0, tau, 0, Math.PI / 2),
+    ball: new SphereGeometry(1, 10, 6),
+    ring: new TorusGeometry(1, 0.12, 7, 28),
+    disc: new CylinderGeometry(1, 1, 1, 20).rotateX(Math.PI / 2),
+    ...sculptedMoulds(),
+  };
+}
+
+// The same pits interrupt the pigment and the relief.
+function grain(seed: number) {
+  const rand = randomStream(seed);
+  const size = 256;
+  const pixels = new Uint8Array(size * size * 4);
+  const values = Float32Array.from({ length: size * size }, rand);
+  function sample(x: number, y: number, stride: number) {
+    const i = Math.floor(x / stride),
+      j = Math.floor(y / stride),
+      dx = x / stride - i,
+      dy = y / stride - j;
+    const at = (u: number, v: number) =>
+      values[((u * stride) % size) + ((v * stride) % size) * size] ?? 0;
+    return (
+      (at(i, j) * (1 - dx) + at(i + 1, j) * dx) * (1 - dy) +
+      (at(i, j + 1) * (1 - dx) + at(i + 1, j + 1) * dx) * dy
+    );
+  }
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const n =
+        0.34 * sample(x, y, 32) + 0.3 * sample(x, y, 8) + 0.15 * sample(x, y, 2) + 0.21 * rand();
+      const grey = Math.min(255, Math.max(28, 35 + 350 * n - (rand() < 0.023 ? 80 : 0)));
+      const start = (x + y * size) * 4;
+      pixels.fill(grey, start, start + 3);
+      pixels[start + 3] = 255;
+    }
+  }
+  const map = new DataTexture(pixels, size, size);
+  map.needsUpdate = true;
+  map.wrapS = map.wrapT = RepeatWrapping;
+  map.generateMipmaps = true;
+  map.minFilter = LinearMipMapLinearFilter;
+  map.magFilter = LinearFilter;
+  map.repeat.set(3, 3);
+  return map;
+}
+
+export function foundry(ironwork?: Ironwork) {
+  const details = new Group();
+  details.name = 'Cast ironwork';
+  const shapes = moulds(ironwork),
+    map = grain(7431);
+  const glazing = windows();
+  const stone = shale(),
+    boards = cedar(),
+    clay = firedBrick(),
+    copper = verdigris();
+  const materials = {
+    brick: new MeshStandardNodeMaterial({
+      map: clay,
+      bumpMap: clay,
+      bumpScale: 0.29,
+      roughness: 0.92,
+    }),
+    tile: new MeshStandardNodeMaterial({
+      map: copper,
+      bumpMap: copper,
+      bumpScale: 0.24,
+      roughness: 0.63,
+      metalness: 0.29,
+    }),
+    timber: new MeshStandardNodeMaterial({
+      map: boards,
+      bumpMap: boards,
+      bumpScale: 0.079,
+      roughness: 0.845,
+    }),
+    glass: glazing.material,
+    paint: new MeshStandardNodeMaterial({
+      vertexColors: true,
+      map,
+      bumpMap: map,
+      bumpScale: 0.054,
+      roughness: 0.88,
+    }),
+    metal: new MeshStandardNodeMaterial({
+      vertexColors: true,
+      map,
+      bumpMap: map,
+      bumpScale: 0.04,
+      metalness: 0.47,
+      roughness: 0.49,
+    }),
+    glow: new MeshBasicNodeMaterial(),
+    rock: new MeshStandardNodeMaterial({
+      map: stone,
+      bumpMap: stone,
+      bumpScale: 2.8,
+      roughness: 0.99,
+    }),
+  };
+  const rand = randomStream(31898),
+    tintRand = randomStream(892);
+  const scratch = new Object3D();
+  const axis = new Vector3(0, 1, 0);
+  const boxes: { x: number; y: number; z: number; w: number; h: number; d: number }[] = [];
+  const smoke: Vector3[] = [];
+  const solid = (x: number, y: number, z: number, w: number, h: number, d: number) =>
+    boxes.push({ x, y, z, w, h, d });
+  function district(name: string) {
+    const batches = new Map<string, Batch>();
+    function stamp(shape: Shape, coat: Coat, color: number) {
+      const key = shape + coat;
+      const batch = batches.get(key) ?? { shape, coat, instances: [] };
+      scratch.updateMatrix();
+      const tint = new Color(color).multiplyScalar(
+        coat === 'glow' || coat === 'glass' ? 2.8 + tintRand() * 1.8 : 0.76 + 0.46 * tintRand(),
+      );
+      if (coat === 'glass' && shape === 'pane') {
+        const { x, y, z } = scratch.position;
+        const light = Math.sin(x * 5.31 + y * 11.87 + z * 2.85);
+        tint.multiplyScalar(0.73 + light * 0.31);
+        if (light < -0.75) tint.g *= 0.69;
+      }
+      batch.instances.push({ tint, matrix: scratch.matrix.clone() });
+      batches.set(key, batch);
+    }
+    function add(
+      shape: Shape,
+      color: number,
+      x: number,
+      y: number,
+      z: number,
+      w: number,
+      h: number,
+      d: number,
+      coat: Coat = 'paint',
+      rz = 0,
+      ry = 0,
+      rx = 0,
+    ) {
+      scratch.position.set(x, y, z);
+      scratch.rotation.set(rx, ry, rz, 'YXZ');
+      scratch.scale.set(w, h, d);
+      stamp(shape, coat, color);
+    }
+    function bar(
+      a: Point,
+      b: Point,
+      r: number,
+      color: number,
+      coat: Coat = 'metal',
+      square = false,
+    ) {
+      const start = new Vector3(...a),
+        end = new Vector3(...b);
+      scratch.position.lerpVectors(start, end, 0.5);
+      scratch.scale.set(square ? r * 2 : r, start.distanceTo(end), square ? r * 2 : r);
+      scratch.quaternion.setFromUnitVectors(axis, end.sub(start).normalize());
+      stamp(square ? 'box' : 'rod', coat, color);
+    }
+    function finish() {
+      const group = new Group();
+      group.name = name;
+      for (const { instances, shape, coat } of batches.values()) {
+        // Keep the room light independent of the reflective surface colour.
+        // Broad fanlights have their own metal tracery. Seed occupied rooms
+        // by address, so adding a tower doesn't reshuffle the whole district.
+        const glazingData =
+          coat === 'glass'
+            ? new InstancedBufferAttribute(new Float32Array(instances.length * 4), 4)
+            : null;
+        const source = shapes[shape];
+        if (!source) throw new Error(`Missing foundry mould: ${shape}`);
+        const geometry = glazingData ? source.clone() : source;
+        if (glazingData) geometry.setAttribute('roomLight', glazingData);
+        const mesh = new InstancedMesh(geometry, materials[coat], instances.length);
+        mesh.name = `${shape} ${coat}`;
+        mesh.castShadow = mesh.receiveShadow = coat !== 'glow' && coat !== 'glass';
+        // Bays in each storey are stamped in order. Alternate layouts when
+        // two neighbours hash to the same set of furnishings.
+        let previousRoom = -1;
+        const previous = new Vector3();
+        for (const [index, entry] of instances.entries()) {
+          mesh.setMatrixAt(index, entry.matrix);
+          if (glazingData) {
+            const { r, g, b } = entry.tint;
+            scratch.scale.setFromMatrixScale(entry.matrix);
+            const { x, y, z } = scratch.position.setFromMatrixPosition(entry.matrix);
+            const address =
+              (Math.round(x * 10) * 73856093) ^
+              (Math.round(y * 10) * 19349663) ^
+              (Math.round(z * 10) * 83492791);
+            const aspect = scratch.scale.x / scratch.scale.y;
+            let seed = aspect > 0.8 || aspect < 0.17 ? -1 : randomStream(address)();
+            if (
+              seed >= 0 &&
+              Math.floor(seed * 8) === previousRoom &&
+              y === previous.y &&
+              previous.distanceTo(scratch.position) < 2.5 * scratch.scale.x
+            )
+              seed = (seed + 0.375) % 1;
+            previousRoom = Math.floor(seed * 8);
+            previous.copy(scratch.position);
+            glazingData.setXYZW(index, r, g, b, seed);
+          } else mesh.setColorAt(index, entry.tint);
+        }
+        group.add(mesh);
+      }
+      batches.clear();
+      return group;
+    }
+    return { add, bar, finish };
+  }
+  return {
+    district,
+    details,
+    hasIronwork: Boolean(ironwork),
+    rand,
+    solid,
+    smoke,
+    boxes,
+    dispose() {
+      glazing.dispose();
+      for (const texture of [stone, boards, clay, copper, map]) texture.dispose();
+      for (const material of Object.values(materials)) material.dispose();
+    },
+    update: glazing.update,
+  };
+}
+
+export type Foundry = ReturnType<typeof foundry>;
+export type District = ReturnType<Foundry['district']>;

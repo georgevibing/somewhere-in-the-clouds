@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Somewhere in the Clouds · Before and after</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#111b20;color:#fff0d6;font:16px/1.5 system-ui,sans-serif}
+  main{width:min(96vw, 154vh, 1672px);margin:3vh auto}
+  header,nav{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+  header{justify-content:space-between;margin-bottom:1.1rem}
+  h1{font:600 clamp(24px,3vw,34px) Georgia,serif;margin:0}
+  button{font:inherit;background:#203139;color:inherit;border:1px solid #587277;border-radius:4px;padding:.35rem .75rem;cursor:pointer}
+  button[aria-pressed=true]{color:#241b15;background:#fbc679;border-color:#ffc06d}
+  figure{--split:43%;margin:0;position:relative;overflow:hidden;border:1px solid #916f46;aspect-ratio:1672/941;background:#19262d}
+  img{width:100%;height:100%;position:absolute;inset:0}
+  #old{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+  figure:after{content:"";position:absolute;left:var(--split);top:0;bottom:0;width:2px;background:#ffe5ab;pointer-events:none;box-shadow:0 0 4px #322}
+  span{position:absolute;background:#101719d9;border:1px solid #997a54;border-radius:4px;bottom:2.5%;padding:.2em .75em;pointer-events:none}
+  span:first-of-type{left:2%}
+  span:last-of-type{right:2%}
+  input{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:0;cursor:ew-resize}
+  figure:focus-within{outline:2px solid #ffcb71}
+  b{position:absolute;left:var(--split);top:50%;transform:translate(-50%,-50%);border:2px solid #ffe5ab;border-radius:50%;background:#272523;line-height:2em;width:2.2em;text-align:center;pointer-events:none;z-index:1}
+  p{color:#bbced2;margin:.6rem 0}
+</style>
+<main>
+<header><h1>Somewhere in the Clouds</h1><nav aria-label="View">
+<button data-pair="rim-before rim" aria-pressed="true">Moss</button>
+<button data-pair="cliff-before cliff" aria-pressed="false">Cliff</button>
+<button data-pair="first-pass departure" aria-pressed="false">Departure</button>
+</nav></header>
+<figure>
+<img id="current" src="rim.png" alt="Moss after">
+<img id="old" src="rim-before.png" alt="Moss before">
+<span>Before</span><span>After</span>
+<input aria-label="Visible percentage of earlier image" type="range" min="0" max="100" value="43">
+<b aria-hidden="true">↔</b>
+</figure>
+<p>Drag anywhere across the scene or use the arrow keys to compare the two game captures.</p>
+</main>
+<script>
+  const slider = document.querySelector("input");
+  slider.oninput = () => slider.parentElement.style.setProperty("--split", slider.value+"%");
+  for(const button of document.querySelectorAll("button")) button.onclick=()=>{
+    for(const choice of document.querySelectorAll("button")) choice.setAttribute("aria-pressed", String(choice === button));
+    const [before, after] = button.dataset.pair.split(" ");
+    for(const [id,file,stage] of [["old",before,"before"],["current",after,"after"]]){
+      const image=document.getElementById(id);
+      image.src=file+".png";
+      image.alt=button.textContent+" "+stage;
+    }
+  };
+</script>
+</html>

@@ -1,0 +1,136 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+  "files": {
+    "includes": [
+      "src/**",
+      "tests/**",
+      "tools/**/*.mjs",
+      "*.ts",
+      "package.json",
+      "tsconfig.json",
+      "tsconfig.node.json",
+      "biome.json"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single"
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended"
+    }
+  },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["src/core/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "three": "core is engine-free: rendering goes in src/render, scenes in src/features.",
+                  "three/webgpu": "core is engine-free: rendering goes in src/render, scenes in src/features.",
+                  "three/tsl": "core is engine-free: TSL goes in src/render or a feature."
+                },
+                "patterns": [
+                  {
+                    "group": ["three/**", "../**"],
+                    "message": "core depends on nothing but core: no three.js, no features, platform, render, dev or boot."
+                  }
+                ]
+              }
+            },
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "window": "core is DOM-free: put browser access in src/platform behind a core interface.",
+                  "document": "core is DOM-free: put browser access in src/platform behind a core interface.",
+                  "navigator": "core is DOM-free: put browser access in src/platform behind a core interface.",
+                  "globalThis": "core is DOM-free: reaching through globalThis hides a browser dependency.",
+                  "localStorage": "core is DOM-free: use a KeyValueStore (src/platform/browser-store.ts).",
+                  "sessionStorage": "core is DOM-free: use a KeyValueStore (src/platform/browser-store.ts).",
+                  "requestAnimationFrame": "core is DOM-free: frames are driven by src/platform/frame-driver.ts.",
+                  "cancelAnimationFrame": "core is DOM-free: frames are driven by src/platform/frame-driver.ts.",
+                  "performance": "core is DOM-free and deterministic: use the loop's time.",
+                  "setTimeout": "simulation waits are counted in fixed steps, not wall-clock timers.",
+                  "setInterval": "simulation waits are counted in fixed steps, not wall-clock timers.",
+                  "AudioContext": "core is DOM-free: audio is src/platform/audio.ts."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/core/**", "src/features/**"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "noJsRestrictedProperties": {
+              "level": "error",
+              "options": {
+                "entries": [
+                  {
+                    "object": "Math",
+                    "property": "random",
+                    "message": "Simulation code must be deterministic: use a seeded RNG (see randomStream in src/features/city/foundry.ts)."
+                  },
+                  {
+                    "object": "Date",
+                    "property": "now",
+                    "message": "Simulation code must be deterministic: use the loop's time (the step's t)."
+                  },
+                  {
+                    "object": "performance",
+                    "property": "now",
+                    "message": "Simulation code must be deterministic: use the loop's time (the step's t)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/features/**", "src/render/**", "src/platform/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/dev/**", "**/boot/**"],
+                    "message": "only src/boot may load the dev harness, and nothing imports boot."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

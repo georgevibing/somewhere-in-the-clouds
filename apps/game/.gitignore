@@ -1,0 +1,23 @@
+# dependencies and caches
+node_modules/
+.vite/
+*.tsbuildinfo
+.biome/
+
+# build output (rebuilt by `pnpm build`; never edit)
+dist/
+
+# test, capture and profiling output
+out/
+test-results/
+playwright-report/
+blob-report/
+coverage/
+
+# local / OS
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db

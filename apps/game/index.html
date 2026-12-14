@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Somewhere in the Clouds</title>
+<link rel="icon" href="data:,"/>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:radial-gradient(ellipse at 50% 70%,#344955,#111b23 80%);color:#ffeac4;font:17px Georgia,serif}
+canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none}
+#hud{pointer-events:none}
+#loading,#pause{position:fixed;inset:0;display:grid;place-items:center;z-index:3}
+#loading{text-align:center;background:radial-gradient(ellipse at 50% 75%,#374552,#101a21 85%)}
+h1,h2{color:#f4d396;letter-spacing:.14em;text-transform:uppercase;text-align:center;text-shadow:0 3px 4px #130a03}
+h1{font-size:clamp(20px,5.2vw,72px);line-height:1.2;max-width:14em;text-wrap:balance;margin:18px auto}
+#loading b{font-size:62px;color:#ce9450;display:inline-block;animation:rotate 9s linear infinite}
+@keyframes rotate{to{transform:rotate(360deg)}}
+#pause{background:#0d0f159c;backdrop-filter:blur(4px)}
+[hidden]{display:none!important}
+article{width:min(510px,94vw);max-height:92vh;overflow:auto;background:linear-gradient(145deg,#312c28,#19191a);border:4px double #cda86e;border-radius:12px;padding:20px 30px;box-shadow:0 9px 45px #110c08}
+h2{font-size:25px;margin:2px 0 16px}
+h3{margin:14px 0 8px;color:#ebc185;font-size:17px;border-bottom:1px solid #916946;padding-bottom:7px}
+label,article div,footer{display:flex;align-items:center;justify-content:space-between;margin:5px 0;gap:8px}
+input[type=range],select{width:45%;accent-color:#dbab62}
+input{accent-color:#dbab62}
+button,select{background:linear-gradient(#583e28,#35261c);border:1px solid #d6aa6a;color:#ffe9bb;border-radius:5px;padding:7px;font:inherit}
+option{background:#34281e}
+button{cursor:pointer;flex:1}
+button:hover,button:focus{background:#765335}
+footer{margin-top:20px}
+#fatal{position:fixed;z-index:20;bottom:15px;left:15px;color:#ffcfb3}
+#fallback{position:fixed;top:2px;right:5px;font:11px system-ui;color:#eee7cf;text-shadow:0 1px 3px #000}
+small{font-size:13px;color:#dab78b}
+details{margin-top:12px;font-size:15px;line-height:1.55}
+summary{cursor:pointer}
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0" aria-label="Somewhere in the Clouds. W to start, E for autopilot, Escape for controls."></canvas>
+<canvas id="hud" aria-hidden="true"></canvas>
+<div id="loading"><section><b>⚙</b><h1>Somewhere in the Clouds</h1>Raising steam…</section></div>
+<div id="pause" hidden><article role="dialog" aria-modal="true" aria-labelledby="paused">
+<h2 id="paused">Flight paused</h2>
+<h3>Controls</h3>
+<div><span>Throttle</span><strong>W / S</strong></div>
+<div><span>Bank and turn</span><strong>A / D</strong></div>
+<div><span>Climb / dive</span><strong>↑ / ↓</strong></div>
+<div><span>Steer with mouse</span><strong>Click and drag</strong></div>
+<div><span>Scenic flight from Old Quay</span><strong>T</strong></div>
+<div><span>Boost</span><strong>Space</strong></div>
+<div><span>Repair · Autopilot · Camera</span><strong>1 · 2 or E · 3</strong></div>
+<div><span>Hide instruments · Photo · Fullscreen</span><strong>H · P · F</strong></div>
+<small>In photo mode press Enter to save or P to return.</small>
+<h3>Flight deck</h3>
+<label>Graphics<select id="quality"><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option><option value="3">Ultra</option></select></label>
+<section id="tuning"></section>
+<label>Reduce camera motion<input type="checkbox" id="reduced"/></label>
+<h3>Sound</h3><section id="volume"></section>
+<details><summary>Credits and renderer</summary><span id="credits"></span></details>
+<footer><button id="restart">Restart</button><button id="photo">Photo</button><button id="resume">Resume</button></footer>
+</article></div>
+<div id="fallback" hidden>WebGL 2 fallback</div>
+<div id="fatal" role="alert"></div>
+<script type="module" src="/src/boot/main.ts"></script>
+</body></html>

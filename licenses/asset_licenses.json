@@ -1,0 +1,234 @@
+{
+  "_comment": "The asset licence registry. Edit with `./dev assets add ...` (tools/assets/registry.py), never by hand-editing ATTRIBUTION.md or the credits file: both are generated from this.",
+  "game_dir": "apps/game",
+  "credits_out": [
+    "apps/game/public/credits.json"
+  ],
+  "license_dir": "apps/game/public/licenses",
+  "ignore": [],
+  "assets": [
+    {
+      "id": "airships-and-shipping-lanes",
+      "files": [
+        "apps/game/src/features/traffic"
+      ],
+      "title": "Airships and shipping lanes",
+      "license": "Project-owned (procedural)",
+      "attribution_required": false,
+      "used_for": "Real-time generation in the game client",
+      "generator": "apps/game/src/features/traffic/index.ts",
+      "date_added": "2026-12-14",
+      "notes": "Original code, generated locally at runtime. No paid calls or imported media."
+    },
+    {
+      "id": "aviator-instrument-portrait",
+      "files": [
+        "apps/game/public/instruments/aviator.png"
+      ],
+      "title": "Aviator instrument portrait",
+      "license": "Project-owned (procedural)",
+      "attribution_required": false,
+      "used_for": "HUD portrait",
+      "generator": "apps/game/tools/capture.mjs",
+      "date_added": "2026-12-14",
+      "notes": "Rendered locally from the game model with the portrait camera. See docs/VISUAL_QA.md."
+    },
+    {
+      "id": "boiler-exhaust",
+      "files": [
+        "apps/game/src/features/world/steam.ts"
+      ],
+      "title": "Boiler exhaust",
+      "license": "Project-owned (procedural)",
+      "attribution_required": false,
+      "used_for": "Real-time generation in the game client",
+      "generator": "apps/game/src/features/world/steam.ts",
+      "date_added": "2026-12-14",
+      "notes": "Original code, generated locally at runtime. No paid calls or imported media."
+    },
+    {
+      "id": "brass-flight-instruments",
+      "files": [
+        "apps/game/src/features/hud"
+      ],
+      "title": "Brass flight instruments",
+      "license": "Project-owned (procedural)",
+      "attribution_required": false,
+      "used_for": "Real-time generation in the game client",
+      "generator": "apps/game/src/features/hud/instruments.ts",
+      "date_added": "2026-12-14",
+      "notes": "Original code, generated locally at runtime. No paid calls or imported media."
+    },
+    {
+      "id": "brasswick-basin-and-ports",
+      "files": [
+        "apps/game/src/features/city"
+      ],
+      "title": "Brasswick basin and ports",
+      "license": "Project-owned (procedural)",
+      "attribution_required": false,
+      "used_for": "Real-time generation in the game client",
+      "generator": "apps/game/src/features/city/index.ts",
+      "date_added": "2026-12-14",
+      "notes": "Original code, generated locally at runtime. No paid calls or imported media."
+    },
+    {
+      "id": "brasswick-waterfall",
+      "files": [
+        "apps/game/src/features/world/cascade.ts"
+      ],
+      "title": "Brasswick waterfall",
+      "license": "Project-owned (procedural)",
+      "attribution_required": false,
+      "used_for": "Real-time generation in the game client",
+      "generator": "apps/game/src/features/world/cascade.ts",
+      "date_added": "2026-12-14"
+    },
+    {
+      "id": "dock-tower-ironwork",
+      "files": [
+        "apps/game/public/assets/dock-ironwork.glb"
+      ],
+      "title": "Dock tower ironwork",
+      "license": "Project-owned (procedural)",
+      "changes": "Original Blender 5.1 geometry with vertex colour and indexed surfaces",
+      "attribution_required": false,
+      "used_for": "Cast bronze window surrounds, sills, balconies and fluted piers at Brasswick Docks",
+      "generator": "apps/game/tools/dock-ironwork.py",
+      "date_added": "2026-12-14"
+    },
+    {
+      "id": "impact-sparks",
+      "files": [
+        "apps/game/src/features/world/sparks.ts"
+      ],
+      "title": "Impact sparks",
+      "license": "Project-owned (procedural)",
+      "attribution_required": false,
+      "used_for": "Real-time generation in the game client",
+      "generator": "apps/game/src/features/world/sparks.ts",
+      "date_added": "2026-12-14",
+      "notes": "Original code, generated locally at runtime. No paid calls or imported media."
+    },
+    {
+      "id": "mooring-shadow",
+      "files": [
+        "apps/game/src/features/world/mooring.ts"
+      ],
+      "title": "Mooring shadow",
+      "license": "Project-owned (procedural)",
+      "attribution_required": false,
+      "used_for": "Docked courier shadow",
+      "generator": "apps/game/src/features/world/mooring.ts",
+      "date_added": "2026-12-14"
+    },
+    {
+      "id": "music-and-soundscape",
+      "files": [
+        "apps/game/src/platform/audio.ts"
+      ],
+      "title": "Music and soundscape",
+      "license": "Project-owned (procedural)",
+      "attribution_required": false,
+      "used_for": "Real-time generation in the game client",
+      "generator": "apps/game/src/platform/audio.ts",
+      "date_added": "2026-12-14",
+      "notes": "Original code, generated locally at runtime. No paid calls or imported media."
+    },
+    {
+      "id": "plume-relief-atlas",
+      "files": [
+        "apps/game/src/features/world/billows.ts"
+      ],
+      "title": "Plume relief atlas",
+      "license": "Project-owned (procedural)",
+      "attribution_required": false,
+      "used_for": "Real-time generation in the game client",
+      "generator": "apps/game/src/features/world/billows.ts",
+      "date_added": "2026-12-14"
+    },
+    {
+      "id": "readme-screenshots",
+      "files": [
+        "docs/screenshots/*.webp"
+      ],
+      "title": "Somewhere in the Clouds screenshots",
+      "license": "Project-owned (procedural)",
+      "changes": "Encoded unmodified WebGPU frames as WebP with FFmpeg (quality 91)",
+      "attribution_required": false,
+      "used_for": "README gallery",
+      "generator": "apps/game/tools/capture.mjs",
+      "shipped": false,
+      "date_added": "2026-12-14",
+      "notes": "Old Quay and pilot at 0 s, assisted approach at 24 s. See docs/VISUAL_QA.md."
+    },
+    {
+      "id": "sky-radiance-panorama",
+      "files": [
+        "apps/game/src/render/skylight.ts"
+      ],
+      "title": "Sky radiance panorama",
+      "license": "Project-owned (procedural)",
+      "attribution_required": false,
+      "used_for": "Real-time generation in the game client",
+      "generator": "apps/game/src/render/skylight.ts",
+      "date_added": "2026-12-14"
+    },
+    {
+      "id": "steam-courier-and-pilot",
+      "files": [
+        "apps/game/src/features/aircraft"
+      ],
+      "title": "Steam courier and pilot",
+      "license": "Project-owned (procedural)",
+      "attribution_required": false,
+      "used_for": "Real-time generation in the game client",
+      "generator": "apps/game/src/features/aircraft/index.ts",
+      "date_added": "2026-12-14",
+      "notes": "Original code, generated locally at runtime. No paid calls or imported media."
+    },
+    {
+      "id": "three",
+      "files": [
+        "apps/game/public/licenses/three-LICENSE.txt"
+      ],
+      "title": "Three.js r187",
+      "author": "Three.js authors",
+      "license": "MIT",
+      "source_url": "https://github.com/mrdoob/three.js/tree/r187",
+      "changes": "Bundled by Vite from pinned npm dependency",
+      "attribution_required": true,
+      "credit_line": "Three.js, copyright 2010–2026 Three.js authors. MIT license.",
+      "license_file": "apps/game/public/licenses/three-LICENSE.txt",
+      "used_for": "Browser renderer and addons",
+      "date_added": "2026-12-14"
+    },
+    {
+      "id": "volumetric-weather-field",
+      "files": [
+        "apps/game/src/render/atmosphere.ts"
+      ],
+      "title": "Volumetric weather field",
+      "license": "Project-owned (procedural)",
+      "attribution_required": false,
+      "used_for": "Real-time generation in the game client",
+      "generator": "apps/game/src/render/atmosphere.ts",
+      "date_added": "2026-12-14",
+      "notes": "Original code, generated locally at runtime. No paid calls or imported media."
+    },
+    {
+      "id": "webgpu-review-frames",
+      "files": [
+        "docs/qa/*.png"
+      ],
+      "title": "WebGPU review frames",
+      "license": "Project-owned (procedural)",
+      "attribution_required": false,
+      "used_for": "Local visual comparisons, excluded from game",
+      "generator": "apps/game/tools/capture.mjs",
+      "shipped": false,
+      "date_added": "2026-12-14",
+      "notes": "Headless Chromium, native WebGPU. Exact reproduction commands in docs/VISUAL_QA.md. First pass predates refinements."
+    }
+  ]
+}

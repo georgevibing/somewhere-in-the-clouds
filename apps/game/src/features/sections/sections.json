@@ -1,0 +1,25 @@
+{
+  "acts": [{ "id": "act1", "title": "The Brasswick Run", "story": true }],
+  "sections": [
+    {
+      "id": "act1.departure",
+      "act": "act1",
+      "part": "Departure",
+      "title": "Old Quay",
+      "about": "Fly from the outer quay to Brasswick Docks.",
+      "scene": "basin",
+      "start": { "x": -2.9, "y": -2.37, "z": -10.3, "heading": 0.37 },
+      "expect": { "beat": "DEPARTURE", "max_x": 1 }
+    },
+    {
+      "id": "act1.approach",
+      "act": "act1",
+      "part": "Arrival",
+      "title": "Brasswick Docks",
+      "about": "Make the final approach above the falls.",
+      "scene": "basin",
+      "start": { "x": 165, "y": -98, "z": -690, "heading": 0 },
+      "expect": { "beat": "APPROACH", "min_x": 160 }
+    }
+  ]
+}

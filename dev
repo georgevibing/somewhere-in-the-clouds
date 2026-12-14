@@ -1,0 +1,12 @@
+#!/bin/sh
+# The monorepo's one entry point: ./dev help   (Windows: dev.cmd)
+# Finds a Python 3.8+ that runs (on Windows `python3` is often a Store stub) and hands over to tools/dev.py.
+here=$(dirname "$0")
+for c in "${PYTHON:-}" python3 python py; do
+  [ -n "$c" ] || continue
+  if "$c" -c "import sys; sys.exit(sys.version_info < (3, 8))" > /dev/null 2>&1; then
+    exec "$c" "$here/tools/dev.py" "$@"
+  fi
+done
+echo "dev: needs Python 3.8+ on PATH (or set PYTHON)" >&2
+exit 127

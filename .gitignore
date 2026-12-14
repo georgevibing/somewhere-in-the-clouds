@@ -1,0 +1,15 @@
+# Repository-wide ignores; each unit has its own .gitignore next to it (apps/game/.gitignore ...).
+node_modules/
+# local overrides (./dev setup copies .env.example to .env)
+.env
+.env.*
+!.env.example
+# ./dev state and logs, captures, test output
+/out/
+# OS / editors / Python
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+.venv/
+.idea/

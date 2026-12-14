@@ -1,0 +1,10 @@
+# The JavaScript / TypeScript units of the monorepo (folders without a package.json are ignored).
+packages:
+  - "apps/*"
+  - "services/*"
+  - "packages/*"
+# Dependencies allowed (true) or denied (false) to run install scripts: pnpm 12 fails the
+# install on any other dependency with a build script (`pnpm approve-builds` edits this).
+allowBuilds:
+  esbuild: true
+  '@scarf/scarf': false   # install-time telemetry some SDKs pull in (nakama-js): never needed
