@@ -3,6 +3,7 @@ import {
   BoxGeometry,
   BufferGeometry,
   CatmullRomCurve3,
+  CircleGeometry,
   Color,
   CylinderGeometry,
   Float32BufferAttribute,
@@ -113,7 +114,17 @@ export function plate(w: number, h: number, d: number, r: number) {
 export class Assembly {
   private solids: BufferGeometry[] = [];
   private lamps: BufferGeometry[] = [];
-  add(shape: BufferGeometry, color: number, x: number, y: number, z: number, brightness = 1) {
+  private cabins: BufferGeometry[] = [];
+  private canvas: BufferGeometry[] = [];
+  add(
+    shape: BufferGeometry,
+    color: number,
+    x: number,
+    y: number,
+    z: number,
+    brightness = 1,
+    fabric = false,
+  ) {
     shape.translate(x, y, z);
     const count = shape.getAttribute('position').count;
     const lamp = color === LIGHT;
@@ -121,6 +132,7 @@ export class Assembly {
     const uv = shape.getAttribute('uv');
     const data = new Float32Array(count * 3);
     const tint = shape.getAttribute('color');
+    const pos = shape.getAttribute('position');
     const seed = x * 11.83 + y * 2.7 + z * 9.39;
     const value = (lamp ? brightness : 1.04) * (0.94 + 0.12 * Math.sin(seed));
     for (let i = 0; i < count; i++) {
@@ -131,11 +143,100 @@ export class Assembly {
       data[i * 3] = c.r * shade;
       data[i * 3 + 1] = c.g * shade;
       data[i * 3 + 2] = c.b * shade;
-      uv.setXY(i, u + Math.sin(seed) * 0.46, v + Math.sin(seed * 0.31) * 0.49);
+      // A shared three-quarter projection keeps long rails, turned rims and
+      // bevel caps at a consistent grain size across each local assembly.
+      const size = pos.count < 150 ? 0.23 : 0.12;
+      if (fabric || lamp) uv.setXY(i, u + Math.sin(seed) * 0.46, v + Math.sin(seed * 0.31) * 0.49);
+      else
+        uv.setXY(
+          i,
+          (pos.getX(i) + 0.62 * pos.getZ(i)) * size,
+          (pos.getY(i) - 0.58 * pos.getZ(i)) * size,
+        );
     }
     shape.setAttribute('color', new Float32BufferAttribute(data, 3));
-    (lamp ? this.lamps : this.solids).push(shape);
+    (lamp ? this.lamps : fabric ? this.canvas : this.solids).push(shape);
   }
+  // Stretch the cloth continuously over the ribs. Sizes are measured in
+  // metres so the weave on a narrow panel doesn't streak across its girth.
+  cloth(
+    shape: BufferGeometry,
+    color: number,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+  ) {
+    const uv = shape.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w, uv.getY(i) * h);
+    this.add(shape, color, x, y, z, 1, true);
+  }
+
+  // A timber keel is lofted from its cross sections. Each course wraps an
+  // elliptical stem at both ends, with the long side left straight for windows.
+  hull(
+    c: number,
+    x: number,
+    y: number,
+    z: number,
+    courses: [number, number, number, number][],
+    ends = 6,
+  ) {
+    const shape = skin(courses.length - 1, 2 * ends + 2, (i, j) => {
+      const [rise, length, radius, value] = courses[i] as [number, number, number, number];
+      const side = j <= ends ? 1 : -1;
+      const t = j === 2 * ends + 2 ? 0 : (j % (ends + 1)) / ends;
+      const a = Math.PI * (t - 0.5);
+      const stem = Math.min(length, radius * 1.18);
+      const dx = side * (length - stem + stem * Math.cos(a));
+      const dz = side * radius * Math.sin(a);
+      return [j === 2 * ends + 2 ? -dx : dx, rise, j === 2 * ends + 2 ? -dz : dz, value];
+    });
+    this.add(shape, c, x, y, z);
+  }
+
+  // Rounded brass rebate, rounded pane and a deep timber return. Angle zero
+  // looks out along local +Z, allowing bays around a curved observation room.
+  window(
+    x: number,
+    y: number,
+    z: number,
+    angle: number,
+    w: number,
+    h: number,
+    light: number,
+    sides = 12,
+    scene?: 0 | 1 | 2 | 3,
+  ) {
+    const edge = (u: number) => Math.sign(u) * Math.abs(u) ** 0.53;
+    const frame = skin(3, sides, (i, _j, a) => {
+      const r = [1.11, 1.08, 0.96, 0.85][i] ?? 1;
+      return [
+        (edge(Math.cos(a)) * r * w) / 2,
+        (-edge(Math.sin(a)) * r * h) / 2,
+        ([-0.23, 0.045, 0.12, 0.03][i] ?? 0) * w,
+        [0.24, 0.67, 1.53, 0.49][i] ?? 1,
+      ];
+    });
+    this.add(frame.rotateY(angle), BRASS, x, y, z);
+    const pane = new CircleGeometry(1, sides);
+    const pos = pane.getAttribute('position'),
+      uv = pane.getAttribute('uv'),
+      tint = [];
+    const address =
+      scene === undefined ? Math.abs(Math.sin(x * 5.9 + y * 0.43 - z * 11.4)) : (scene + 0.5) / 4;
+    for (let i = 0; i < pos.count; i++) {
+      const u = edge(pos.getX(i)),
+        v = edge(pos.getY(i));
+      pos.setXYZ(i, u * w * 0.5, v * h * 0.5, 0.046 * w);
+      uv.setXY(i, 0.5 + u * 0.5, 0.5 + v * 0.5);
+      tint.push(light, address, 0);
+    }
+    pane.setAttribute('color', new Float32BufferAttribute(tint, 3));
+    this.cabins.push(pane.rotateY(angle).translate(x, y, z));
+  }
+
   box(
     c: number,
     x: number,
@@ -203,10 +304,18 @@ export class Assembly {
   }
   finish(paint: Paintworks) {
     const group = new Group();
-    for (const parts of [this.solids, this.lamps]) {
+    for (const parts of [this.solids, this.lamps, this.cabins, this.canvas]) {
       if (!parts.length) continue;
       const glowing = parts === this.lamps;
-      const mesh = new Mesh(mergeGeometries(parts), glowing ? paint.light : paint.metal);
+      const finish =
+        parts === this.canvas
+          ? paint.cloth
+          : parts === this.cabins
+            ? paint.cabin
+            : glowing
+              ? paint.light
+              : paint.metal;
+      const mesh = new Mesh(mergeGeometries(parts), finish);
       mesh.castShadow = mesh.receiveShadow = !glowing;
       group.add(mesh);
       for (const part of parts) part.dispose();

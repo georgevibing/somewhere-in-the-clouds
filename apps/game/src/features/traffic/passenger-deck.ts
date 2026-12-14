@@ -1,4 +1,4 @@
-import { BoxGeometry, TorusGeometry } from 'three/webgpu';
+import { TorusGeometry } from 'three/webgpu';
 import {
   type Assembly,
   BRASS,
@@ -92,7 +92,16 @@ function engineRoom(kit: Assembly) {
         );
       }
     }
-    kit.beam(IRON, [x, -18, z], [x, -18, 3], 0.91 * r, 1.16 * r);
+    kit.beam(IRON, [x, -18, z], [x, -18, 3], 0.91 * r, 1.16 * r, 12);
+    if (tall) {
+      // Aft inspection ports double as stays between the heavy flues
+      // and the catwalk on the far side of the hull.
+      kit.beam(INK, [x, -18, 3.19], [x, -18, 2.52], 3.08, 2.71, 12);
+      kit.add(new TorusGeometry(2.31, 0.32, 5, 12), BRASS, x, -18, 2.53);
+      kit.beam(0x87523b, [x, -18, 2.53], [x, -18, 2.11], 1.47, 1.26, 9);
+      kit.beam(BRASS, [x, -18, 2.17], [x, -18, 1.87], 0.63, 0.49, 6);
+      kit.beam(IRON, [x, -19.67, 4.06], [x, -21, -7], 0.73, 0.64, 6);
+    }
     kit.beam(BRASS, [x, -20.4, z], [x, -18.95, z], 1.13 * r, 1.28 * r, 14);
     kit.beam(INK, [x, -20.6, z], [x, -20.3, z], 1.21 * r, 1.32 * r, 14);
     const portZ = z + 1.23 * r;
@@ -254,19 +263,20 @@ function wheelhouse(kit: Assembly) {
   }
   for (const y of [-23.67, -19.57]) {
     // One continuous rail and hand-set panes around the curved observation deck.
-    kit.beam(INK, [-15, y + 0.09, 0], [-15, y + 0.34, 0], 8.51, 8.5, 36);
+    kit.beam(INK, [-15, y + 0.39, 0], [-15, y + 0.54, 0], 8.45, 8.45, 36);
     for (let i = -9; i <= 9; i++) {
       const q = (TAU * i) / 26,
         c = Math.cos(q),
         s = Math.sin(q);
-      const window = new BoxGeometry(1.37, 2.36, 0.26, 1, 2).rotateY(-q - Math.PI / 2);
-      kit.add(
-        window,
-        LIGHT,
-        -15 - 8.23 * c,
+      kit.window(
+        -15 - 8.29 * c,
         y,
-        8.23 * s,
-        0.69 + 0.21 * Math.sin(i * 31.49 + y * 0.79),
+        8.29 * s,
+        q - Math.PI / 2,
+        1.56,
+        2.52,
+        0.54 + 0.43 * Math.sin(i * 2.83 + y * 1.79),
+        10,
       );
       const b = q + Math.PI / 26;
       const x = -15 - 8.4 * Math.cos(b),
@@ -288,23 +298,84 @@ function wheelhouse(kit: Assembly) {
 }
 
 function cabin(kit: Assembly) {
-  kit.box(0x514342, 3, -20, 0, 46, 9.5, 12, 0, 0, 1.3);
-  kit.box(INK, 4, -24.68, 0, 49, 1.84, 13.43, 0, 0, 0.46);
-  kit.box(BRASS, 5, -25.42, 0, 46, 0.51, 13.51, 0, 0, 0.19);
-  kit.box(WOOD, 2, -21.54, 0, 48, 1.17, 13.42, 0, 0, 0.43);
-  kit.box(IRON, 5, -16.98, 0, 49, 1.52, 13.5, 0, 0, 0.5);
-  kit.box(IRON, 5, -26.82, 0, 31, 2.45, 8.41, 0, 0, 0.8);
-  kit.box(INK, -4, -28.06, 0, 13, 1.69, 4.32, 0, 0, 0.6);
+  kit.hull(0x514342, 3, -20, 0, [
+    [-5, 0, 0, 0.34],
+    [-4.82, 21.14, 5.63, 0.79],
+    [-3.61, 23, 6, 0.69],
+    [2.57, 23, 6, 0.98],
+    [4.01, 22.72, 5.71, 0.89],
+    [4.62, 21, 5.42, 1.24],
+    [4.75, 0, 0, 0.77],
+  ]);
+  kit.hull(INK, 4, -24.68, 0, [
+    [-1.16, 0, 0, 0.48],
+    [-0.86, 22.89, 6.41, 0.62],
+    [-0.37, 24.49, 6.71, 1.08],
+    [0.69, 24.33, 6.64, 1.21],
+    [0.91, 23.98, 5.83, 0.58],
+  ]);
+  kit.hull(BRASS, 5, -25.42, 0, [
+    [-0.27, 22.31, 5.79, 0.78],
+    [-0.13, 23.91, 6.71, 1.37],
+    [0.12, 23.98, 6.81, 0.95],
+    [0.27, 23.51, 6.32, 0.58],
+  ]);
+  kit.hull(WOOD, 2, -21.54, 0, [
+    [-0.59, 22.85, 5.95, 0.56],
+    [-0.34, 23.99, 6.71, 0.97],
+    [0.43, 23.83, 6.73, 1.38],
+    [0.59, 22.88, 5.86, 0.64],
+  ]);
+  kit.hull(IRON, 5, -16.98, 0, [
+    [-0.82, 23.2, 5.8, 0.64],
+    [-0.5, 24.33, 6.62, 1.18],
+    [0.27, 24.53, 6.92, 1.21],
+    [0.57, 24.2, 6.28, 1.16],
+    [0.89, 0, 0, 0.77],
+  ]);
+  kit.hull(0x36545a, 5, -26.82, 0, [
+    [-1.31, 0, 0, 0.72],
+    [-1.28, 12.41, 2.81, 0.92],
+    [-0.91, 14.4, 3.54, 1.28],
+    [0.12, 15.52, 4.24, 0.91],
+    [1.51, 15.12, 4.33, 0.69],
+  ]);
+  kit.hull(BRASS, -3.96, -28.06, 0, [
+    [-0.71, 0, 0, 0.59],
+    [-0.69, 5.97, 1.83, 1.12],
+    [-0.32, 6.21, 2.28, 0.9],
+    [0.54, 6.36, 2.61, 0.62],
+  ]);
+  for (const x of [3.58, 6.27, 9.12, 11.86, 14.5, 17.1]) {
+    kit.pipe(
+      0xa87243,
+      [
+        [x, -25.54, 4.27],
+        [x, -27.13, 4.12],
+        [x, -28.072, 2.82],
+        [x, -28.29, 0],
+        [x, -28.072, -2.82],
+        [x, -27.13, -4.12],
+        [x, -25.54, -4.27],
+      ],
+      0.23,
+      9,
+    );
+  }
+  kit.beam(0x5c4235, [1.73, -28.16, 0], [17.12, -28.12, 0], 0.461, 0.249);
+  kit.window(25.95, -19.35, 0, Math.PI / 2, 3.01, 2.46, 0.8);
   for (const side of SIDES) {
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 11; i++) {
       const x = -6.66 + i * 2.66;
-      kit.add(
-        new BoxGeometry(1.63, 2.2, 0.31, 1, 2),
-        LIGHT,
+      kit.window(
         x,
         -19.36,
-        side * 6.02,
-        0.57 + 0.26 * Math.sin(x * 5),
+        side * 5.985,
+        side < 0 ? Math.PI : 0,
+        1.86,
+        2.48,
+        0.58 + 0.46 * Math.sin(x * 3.32 + side),
+        10,
       );
       kit.beam(WOOD, [x - 1.25, -20.9, side * 6.03], [x - 1.25, -17.6, side * 6.03], 0.23, 0.26, 6);
       kit.add(new TorusGeometry(0.56, 0.19, 5, 10), BRASS, x, -23, side * 6);
@@ -312,22 +383,41 @@ function cabin(kit: Assembly) {
     }
     kit.beam(INK, [-8, -19.03, side * 6.24], [25, -19.03, side * 6.24], 0.13);
     kit.beam(BRASS, [-8, -20.92, side * 6.64], [25, -20.92, side * 6.64], 0.14);
-    kit.box(0x523e36, 33, -21.18, side * 6.1, 16, 2.12, 3, 0, 0, 0.4);
-    kit.beam(IRON, [-26, -26.4, side * 4], [26, -26.4, side * 4], 0.78);
-    kit.beam(BRASS, [-26, -25.65, side * 5], [26, -25.65, side * 5], 0.32);
+    kit.hull(
+      0x523e36,
+      33,
+      -21.18,
+      side * 6.1,
+      [
+        [-1.12, 0, 0, 0.51],
+        [-1.06, 6.01, 1.06, 0.65],
+        [-0.51, 8.3, 1.49, 1.14],
+        [0.81, 8.3, 1.57, 0.91],
+        [1.06, 7.53, 1.33, 1.22],
+        [1.12, 0, 0, 0.54],
+      ],
+      5,
+    );
+    for (const x of [27, 32, 37, 41]) {
+      kit.beam(BRASS, [x, -21.31, side * 6.77], [x, -19.26, side * 7.01], 0.19, 0.15);
+      kit.globe(0xc2833b, x, -19.29, side * 7, 0.23, 0.24, 0.23, 5);
+    }
+    kit.beam(IRON, [-23, -26.4, side * 4], [26, -26.4, side * 4], 0.78);
+    kit.beam(BRASS, [-23, -25.65, side * 5], [26, -25.65, side * 5], 0.32);
     for (const x of [-23, -8, 0, 9, 17, 25]) {
+      const bow = x === -23;
       kit.pipe(
         0x925332,
         [
           [x, -26, side * 3],
           [x, -26, side * 5],
-          [x + 1, -25, side * 6],
-          [x + 2, -21.75, side * 7],
+          [x + 1, bow ? -26 : -25, side * 6],
+          [x + 2, bow ? -25.72 : -21.75, side * (bow ? 6.43 : 7)],
         ],
         0.42,
         6,
       );
-      kit.beam(INK, [x, -27, side * 4], [x, -24, side * 5], 0.56);
+      kit.beam(INK, [x, -27, side * 4], [x, x < 0 ? -25.72 : -24, side * 5], 0.56);
       kit.beam(IRON, [x, -26.71, side * 3], [x, -26.71, side * 5.5], 1.16, 0.75, 10);
       kit.globe(BRASS, x, -26.71, side * 5.6, 0.5, 0.5, 0.26, 6);
     }
@@ -343,18 +433,40 @@ function suspension(kit: Assembly) {
     for (const x of [-42, -30, -18, 6, 18, 30, 42]) {
       const r = girth(x);
       const mount: Point = [x, -0.79 * r, side * 0.62 * r];
-      const hanger: Point = [x, -20.92, side * 7];
+      // Seat the inboard pickups on the roof coping. A tie extending all
+      // the way down to the stringer would cut through the curved salon.
+      const salon = x === -18;
+      const cabin = x === 6 || x === 18;
+      const hanger: Point = salon
+        ? [x, -17.48, side * 8.74]
+        : cabin
+          ? [x, -16.8, side * 6.67]
+          : [x, -20.92, side * 7];
       kit.beam(IRON, mount, hanger, 0.29, 0.38);
-      kit.beam(BRASS, [x, -19, side * 7], hanger, 0.58);
+      kit.beam(BRASS, [x, hanger[1] + 1.1, hanger[2]], hanger, 0.51, 0.68);
       kit.globe(IRON, ...mount, 1.23, 1.21, 1.22, 8);
       kit.globe(BRASS, x, -0.79 * r - 0.53, side * (0.62 * r + 0.68), 0.67, 0.68, 0.67, 7);
-      if (x !== -18) {
-        kit.beam(0x67412d, mount, [x + (x < 0 ? 8 : -8), -20.92, side * 7], 0.14, 0.14, 5);
+      if (!salon && x !== 6) {
+        const inside = x === -30 || cabin || x === 30;
+        const foot: Point = inside
+          ? x === -30
+            ? [-21.39, -17.41, side * 6.56]
+            : [x - 8, -16.96, side * 6.43]
+          : [x + (x < 0 ? 8 : -8), -20.92, side * 7];
+        kit.beam(0x67412d, mount, foot, 0.14, 0.14, 5);
+        kit.globe(BRASS, ...foot, 0.44, 0.5, 0.41, 5);
       }
     }
     kit.beam(IRON, [-43, -21, side * 7], [43, -21, side * 7], 0.52);
     kit.beam(BRASS, [-43, -21.52, side * 7], [43, -21.52, side * 7], 0.22);
-    kit.beam(BRASS, [-42, -19.3, side * 7], [42, -19.3, side * 7], 0.13);
+    for (const [a, b] of [
+      [-42, -22.79],
+      [26, 42],
+    ] as const) {
+      kit.beam(BRASS, [a, -19.3, side * 7], [b, -19.3, side * 7], 0.13);
+      for (const x of [a, b])
+        kit.beam(BRASS, [x, -21, side * 7], [x, -19.26, side * 7], 0.19, 0.16, 6);
+    }
     kit.beam(IRON, [19, -26, side * 4.51], [39, -21, side * 7], 0.72);
     kit.pipe(
       WOOD,

@@ -37,6 +37,11 @@ function wingPoint(side: number, span: number, chord: number, top: boolean, offs
   return [side * x, y, z];
 }
 
+const pucker = (i: number, u: number, v: number) =>
+  Math.sin(Math.PI * v) *
+  Math.sin(Math.PI * u) *
+  (-0.049 + 0.014 * Math.cos(u * 23 + v * 7 + i) + 0.009 * Math.sin(v * 18 + u * 5 + i));
+
 /** Sew alternating panels onto curved ribs, leaving the trailing flaps free to move. */
 export function wings(frame: Workshop) {
   const flaps = [];
@@ -71,11 +76,7 @@ export function wings(frame: Workshop) {
                 start + (end - start) * u,
                 a + (b - a) * v,
                 // Fade the folds into the seams so both sides meet the solid rim.
-                Math.sin(Math.PI * v) *
-                  Math.sin(Math.PI * u) *
-                  (-0.049 +
-                    0.014 * Math.cos(u * 23 + v * 7 + i) +
-                    0.009 * Math.sin(v * 18 + u * 5 + i)),
+                pucker(i, u, v),
               );
               return moving ? toLocal(p) : p;
             },
@@ -111,15 +112,53 @@ export function wings(frame: Workshop) {
               flap.bolt(toLocal(p), [0, 1, 0], 0.065, iron);
               flap.rod(toLocal(bottom(edge, 0.985)), toLocal(p), 0.086, oldGold, 'metal', 0.1, 10);
             }
-            flap.patch(
-              7,
-              1,
-              (u, v) => toLocal(wingPoint(side, edge, 0.79 + 0.21 * u, v === 1)),
-              bronze,
-            );
+            // The four moving panels share a single volume. Cap both ends
+            // of the flap and the exposed cheeks of the stationary wing.
+            if (edge === 0.375 || edge === 0.875) {
+              flap.patch(
+                7,
+                1,
+                (u, v) => toLocal(wingPoint(side, edge, 0.79 + 0.21 * u, v === 1)),
+                bronze,
+              );
+              frame.patch(
+                7,
+                1,
+                (u, v) =>
+                  wingPoint(
+                    side,
+                    edge + (edge === 0.375 ? -0.001 : 0.001),
+                    0.79 + 0.21 * u,
+                    v === 1,
+                  ),
+                leatherRim,
+              );
+            }
           }
         }
       }
+      // The forward guard is pressed around the spar, with a bright bevel
+      // between the red crown and the turned lower lip.
+      const guard = (u: number, v: number): Point => {
+        const s = start + u / 8;
+        const t = Math.PI * v;
+        const [x, y, z] = pos(s, 0);
+        const underside = bottom(s, 0);
+        const r = (y - underside[1]) * 0.5;
+        return [x, y - r + (r + 0.009) * Math.cos(t), z + 0.008 - (r + 0.028) * Math.sin(t)];
+      };
+      frame.patch(7, 6, guard, i % 2 ? 0x8e3727 : red, 'paint', (_, v) =>
+        v === 0.5 ? 1.33 : 0.91,
+      );
+      frame.patch(
+        7,
+        2,
+        (u, v) => {
+          const [x, y, z] = guard(u, 0.42 + v * 0.15);
+          return [x, y, z - 0.007];
+        },
+        oldGold,
+      );
       const joint = i >= 3 && i < 7 ? flap : frame;
       const point = (p: Point) => (joint === flap ? toLocal(p) : p);
       const contour = (t: number) => point(pos(start + t / 8, 1));
@@ -150,7 +189,7 @@ export function wings(frame: Workshop) {
               pos(
                 s + 0.0023 * u,
                 0.939 + 0.04 * v,
-                0.006 - 0.018 * Math.sin((s - start) * 8 * Math.PI) + 0.012 * Math.sin(u * Math.PI),
+                0.02 - 0.014 * Math.sin((s - start) * 8 * Math.PI) + 0.01 * Math.sin(u * Math.PI),
               ),
             ),
           c === red ? 0xeeb483 : leatherRim,
@@ -182,17 +221,121 @@ export function wings(frame: Workshop) {
           );
         }
       }
-      frame.rod(pos(start, 0.79), pos(end, 0.79), 0.027, leatherRim);
+      const mount = pos(start, 0.79);
+      const stop = pos(end, 0.79);
+      frame.rod(mount, stop, 0.027, leatherRim);
+      if (joint === flap) {
+        const axis = new Vector3(...stop).sub(new Vector3(...mount));
+        const hub: Point = [
+          mount[0] + axis.x * 0.5,
+          mount[1] + axis.y * 0.5,
+          mount[2] + axis.z * 0.5,
+        ];
+        // The knuckle and straps pivot with the moving cloth. The short pin
+        // belongs to the fixed rear spar and continues through the knuckle.
+        const pin: Point = [side, 0, 0];
+        flap.turn(
+          toLocal(hub),
+          pin,
+          [
+            [-0.108, 0.031],
+            [-0.092, 0.057, 1.3],
+            [-0.076, 0.053, 0.68],
+            [-0.065, 0.048],
+            [0.064, 0.048],
+            [0.076, 0.054, 0.62],
+            [0.092, 0.057, 1.33],
+            [0.108, 0.031],
+          ],
+          bronze,
+          8,
+        );
+        flap.patch(
+          3,
+          5,
+          (u, v) =>
+            toLocal(
+              pos(
+                start + 0.0625 + (u - 0.5) * (0.018 - 0.011 * v),
+                0.79 + 0.085 * v,
+                pucker(i, 0.5 + (u - 0.5) * 0.12, (0.085 * v) / 0.21) +
+                  0.017 +
+                  0.011 * Math.sin(Math.PI * u),
+              ),
+            ),
+          oldGold,
+        );
+      }
+      frame.patch(
+        8,
+        3,
+        (u, v) => bottom(start + u / 8, 0.225 + v * 0.039, 0.014 - 0.006 * Math.sin(Math.PI * u)),
+        0x71372a,
+        'paint',
+      );
+      if (i === 4) {
+        // Paired cream chevrons are stitched into the middle red stripe.
+        for (const y of [0.323, 0.44])
+          for (const face of [pos, bottom]) {
+            frame.patch(
+              8,
+              3,
+              (u, v) => {
+                const s = 0.11 + 0.78 * u;
+                const chord =
+                  y + 0.122 * Math.abs(2 * u - 1) + 0.053 * (1 - 0.52 * Math.abs(2 * u - 1)) * v;
+                const t = (chord - 0.233) / (0.79 - 0.233);
+                return face(start + s / 8, chord, pucker(i, s, t) + 0.021);
+              },
+              0xf3cb8b,
+              'textile',
+              (u, v) => 0.78 + 0.25 * Math.sin(v * Math.PI) + 0.07 * Math.sin(u * 19),
+            );
+          }
+      }
     }
-    frame.patch(52, 1, (u, v) => wingPoint(side, u, 0, v === 1), oldGold);
-    frame.patch(18, 1, (u, v) => wingPoint(side, 1, u, v === 1), red, 'paint');
+    // Close the root ahead of the bearing where the nose tapers away.
+    frame.patch(
+      24,
+      2,
+      (u, v) => {
+        const [x, y, z] = pos(0, u);
+        return [x - side * 0.033 * Math.sin(v * Math.PI), y + (bottom(0, u)[1] - y) * v, z];
+      },
+      leatherRim,
+    );
+    // The wingtip is a continuous rolled cap joining upper and lower skins.
+    frame.patch(
+      26,
+      7,
+      (u, v) => {
+        const [x, y, z] = pos(1, u);
+        const h = (y - bottom(1, u)[1]) * 0.5;
+        const t = Math.PI * v;
+        return [x + side * 0.084 * Math.sin(t), y - h + h * Math.cos(t), z];
+      },
+      0x9b3b2d,
+      'paint',
+      (_, v) => 0.68 + 0.61 * Math.sin(Math.PI * v),
+    );
+    frame.pipe(
+      Array.from({ length: 10 }, (_, i) => {
+        const [x, y, z] = pos(1, i / 9);
+        return [x + side * 0.083, (y + bottom(1, i / 9)[1]) * 0.5, z];
+      }),
+      0.016,
+      oldGold,
+      'metal',
+      16,
+      6,
+    );
     frame.pipe([pos(1, 0), pos(1, 0.17), pos(1, 0.45), pos(1, 0.8), pos(1, 1)], 0.047, bronze);
     for (let j = 0; j <= 8; j++) {
       const u = j / 8;
       const end = j >= 3 && j <= 7 ? 0.79 : 1;
       frame.patch(
-        5,
-        18,
+        4,
+        14,
         (a, b) => pos(u + (a - 0.5) * 0.014, b * end, 0.008 + 0.021 * Math.sin(a * Math.PI)),
         leatherRim,
         'paint',
@@ -202,14 +345,15 @@ export function wings(frame: Workshop) {
         0.034,
         oldGold,
         'metal',
-        23,
+        16,
+        7,
       );
       frame.pipe(
         [bottom(u, 0), bottom(u, 0.21), bottom(u, 0.43), bottom(u, 0.69), bottom(u, end)],
         0.028,
         bronze,
         'metal',
-        13,
+        12,
         6,
       );
       for (const chord of [0.04, 0.294, end]) {
@@ -313,11 +457,64 @@ export function wings(frame: Workshop) {
       0.14,
       oldGold,
     );
-    frame.rod([side * 0.65, -0.64, -0.71], [side * 1.55, -0.56, -0.63], 0.059, bronze);
-    for (const v of [0.18, 0.74]) {
-      frame.rod([side * 0.63, -0.69, -1.088], bottom(0.47, v), 0.048, iron);
-      frame.rod([side * 1.55, -0.56, -0.63], bottom(0.29, v), 0.032, oldGold);
-      frame.ball(bottom(0.47, v), [0.095, 0.079, 0.095], oldGold);
+    // The telescoping underwing braces terminate at the battens. Short
+    // flared sockets bridge the skin and the strut on both ends.
+    const fork: Point = [side * 1.54, -0.62, -0.74];
+    frame.rod([side * 0.48, -0.615, -0.71], fork, 0.086, bronze, 'metal', 0.052, 9);
+    frame.turn(
+      fork,
+      [0, -1, 0],
+      [
+        [-0.104, 0.038],
+        [-0.052, 0.072],
+        [0.01, 0.091],
+        [0.068, 0.086, 1.21],
+        [0.084, 0.063, 0.41],
+        [0.084, 0],
+      ],
+      iron,
+      10,
+    );
+    frame.bolt([side * 1.54, -0.703, -0.74], [0, -1, 0], 0.046, brass);
+    const hub: Point = [side * 0.53, -0.751, -1.088];
+    for (const row of [0, 1]) {
+      const root = row === 0 ? fork : hub;
+      const radius = row === 0 ? 0.033 : 0.05;
+      for (const v of [0.18, 0.74]) {
+        const end = bottom(row === 0 ? 0.25 : 0.5, v);
+        frame.rod(root, end, radius, row === 0 ? oldGold : iron, 'metal', radius, 8);
+        const brace = new Vector3(...end).sub(new Vector3(...root)).normalize();
+        frame.turn(
+          end,
+          brace.toArray(),
+          [
+            [-0.233, radius],
+            [-0.21, radius * 1.49, 1.31],
+            [-0.173, radius * 1.35, 0.67],
+            [-0.12, radius * 1.3],
+            [-0.068, 0.095],
+            [-0.052, 0.105, 1.3],
+            [0.02, 0.084],
+            [0.042, 0.028],
+          ],
+          row === 0 ? iron : oldGold,
+          8,
+        );
+        frame.turn(
+          end,
+          [0, -1, 0],
+          [
+            [-0.036, 0.106],
+            [0.005, 0.132],
+            [0.026, 0.117, 1.25],
+            [0.045, 0.092, 0.76],
+            [0.046, 0.024],
+          ],
+          bronze,
+          10,
+        );
+        frame.bolt([end[0], end[1] - 0.055, end[2]], [0, -1, 0], 0.044, iron);
+      }
     }
   }
   return flaps;

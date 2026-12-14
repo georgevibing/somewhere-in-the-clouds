@@ -5,6 +5,7 @@
 //
 // usage: node tools/capture.mjs --warp=<id> --at=1,3 [--out=out/shots | --capture=out/shot.png]
 //                               [--size=1280x720] [--webgl] [--autopilot] [--headed]
+//   --view=a,b         capture each fixed camera at the same simulation time
 //   --out=DIR          writes DIR/<id>_<t>.png
 //   --capture=FILE.png writes FILE_<t>.png
 // Exit code: 0 on success, 1 on any page error or a missing section.
@@ -33,10 +34,13 @@ const times = String(args.at)
 const [width, height] = String(args.size ?? '1280x720')
   .split('x')
   .map(Number);
-const pathFor = (t) =>
+// A list of fixed views shares one renderer and one instant of simulation.
+const views = args.view ? String(args.view).split(',') : [args.warp];
+if (views.length > 1 && args.capture) throw new Error('Use --out with multiple views');
+const pathFor = (t, view) =>
   args.capture
     ? `${String(args.capture).replace(/\.png$/i, '')}_${t}.png`
-    : join(String(args.out ?? 'out/shots'), `${args.view ?? args.warp}_${t}.png`);
+    : join(String(args.out ?? 'out/shots'), `${view}_${t}.png`);
 
 const server = await createServer({
   logLevel: 'warn',
@@ -76,16 +80,22 @@ try {
   await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
   if (args.impact) await page.keyboard.down('w');
   for (const t of times) {
-    await page.evaluate((time) => window.__game.advanceTo(time), t);
-    if (args.impact)
-      console.info(
-        '[flight]',
-        await page.evaluate(() => ({ time: window.__game.time, health: window.__game.health })),
-      );
-    const file = pathFor(t);
-    mkdirSync(dirname(file), { recursive: true });
-    await page.locator('#game').screenshot({ path: file });
-    console.log(`[capture] ${file}`);
+    for (const [index, view] of views.entries()) {
+      if (views.length > 1)
+        await page.evaluate((i) => {
+          location.hash = String(i);
+        }, index);
+      await page.evaluate((time) => window.__game.advanceTo(time), t);
+      if (args.impact)
+        console.info(
+          '[flight]',
+          await page.evaluate(() => ({ time: window.__game.time, health: window.__game.health })),
+        );
+      const file = pathFor(t, view);
+      mkdirSync(dirname(file), { recursive: true });
+      await page.locator('#game').screenshot({ path: file });
+      console.log(`[capture] ${file}`);
+    }
   }
   if (
     args['expect-end'] &&

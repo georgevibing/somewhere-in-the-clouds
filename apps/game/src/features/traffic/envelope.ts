@@ -17,8 +17,8 @@ export function girth(x: number) {
 }
 
 export function airCells(paint: Paintworks) {
-  const geo = skin(100, 100, (i, j, a) => {
-    const x = 1.2 * i - 60;
+  const geo = skin(90, 80, (i, j, a) => {
+    const x = (120 * i) / 90 - 60;
     const angle = a - TAU / 4;
     const r = girth(x);
     // One uninterrupted centre bay for the emblem. Pull each lobe into the
@@ -30,7 +30,7 @@ export function airCells(paint: Paintworks) {
     const crumple =
       (0.005 - 0.002 * rib) * dent +
       0.006 * Math.sin(x * 1.6 + a * 27) +
-      0.003 * Math.cos(i * 47 + (j % 100) * 7);
+      0.003 * Math.cos(i * 47 + (j % 80) * 7);
     const loft = r * (0.985 + pressure + crumple);
     const shade = 0.78 + 0.21 * Math.sin(angle) + 0.094 * rib - 0.063 * seam + 0.036 * dent;
     return [

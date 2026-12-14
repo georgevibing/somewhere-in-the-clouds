@@ -1,8 +1,80 @@
 # Frame pacing · 14 December 2026
 
+## Loading the production build
+
+Time from navigation to an interactive menu, including both warmup views and the opening frame. Each result is the median of three fresh Chromium 160.0.8195.19 launches at 1920 × 1080, High, DPR 1, on Windows with an RTX 4090. The limited connection used Chromium network emulation with 60 ms latency. These are local comparisons. Other graphics drivers, devices and hosts will have different startup costs.
+
+| Connection and renderer | Before | After | Time saved |
+|---|---:|---:|---:|
+| Local WebGPU | 4.637 s | 3.732 s | 19.5% |
+| 10 Mbps WebGPU | 6.357 s | 5.097 s | 19.8% |
+| Local WebGL2 | 5.635 s | 4.797 s | 14.9% |
+
+Chromium reported **2.63 MB → 2.41 MB** transferred by readiness on Vite preview, including the document and resource headers. DEFLATE reduced the dock model from 444,428 to 219,237 bytes. The entire static folder went from **10.81 MB to 3.33 MB**, mostly because source maps are now opt-in. The browser normally skips the maps during play. The main JavaScript file grew by about 1.8 kB and the new worker is 5.3 kB before HTTP compression.
+
+[Parallel startup](adr/0006-startup.md) overlaps renderer initialization, model loading, image decoding and procedural generation. Foliage uses preallocated typed arrays. A conservative projection test skips distant terrain triangles during planting. The full city still renders at its original detail levels.
+
+The six cloud and fabric buffers matched the earlier generators byte for byte (24 MiB). A city comparison matched geometry data for 570 meshes. At 1672 × 941, matched assisted departure frames at 0, 7 and 24 seconds on WebGPU and approach frames at 0 and 10 seconds on WebGL2 differed by at most two levels per 8-bit channel, affecting at most 83 pixels in a frame. The build checks that inflating the dock model restores the exact source GLB.
+
+To reproduce, build once and run each measurement separately. Use `--dir=out/before` to compare with a saved production folder in `apps/game/out/before/`.
+
+```sh
+./dev run game build
+./dev run game startup -- --runs=3
+./dev run game startup -- --runs=3 --mbps=10
+./dev run game startup -- --runs=3 --webgl
+```
+
+## Full-quality optimization pass
+
+Two local copies of the same in-progress scene held the courier, city, traffic, waterfall and route fixed while work continued in the shared checkout. These measurements used full headless Chromium 160.0.8195.19 on Windows with an RTX 4090, device scale factor 1 and the HUD enabled. The browser delivered up to 144 animation callbacks per second. Each pair is one run per version. Small differences near that ceiling can reflect scheduling.
+
+The direct flight measures real-time callbacks from readiness to docking. Both presets retain their existing render resolution, MSAA policy, cloud steps, indirect lighting, bloom, shadows and level-of-detail thresholds. Peak WebGPU submissions fell from 500 to 465 draws and from 8,106,287 to 6,098,997 triangles, counting all passes.
+
+| Backend and preset | Mean FPS before → after | p95 ms | p99 ms | Ready time (s) | Frames over 33.3 ms |
+|---|---:|---:|---:|---:|---:|
+| WebGPU 1080p High | 131.30 → 143.55 | 13.9 → 7.0 | 14.0 → 7.1 | 4.70 → 4.49 | 0 → 0 |
+| WebGPU 1440p Ultra | 105.90 → 114.05 | 14.0 → 14.0 | 20.8 → 14.0 | 4.02 → 3.92 | 0 → 1 |
+| WebGL2 1080p High | 110.04 → 143.55 | 14.0 → 7.0 | 14.0 → 7.1 | 6.72 → 5.35 | 1 → 0 |
+| WebGL2 1440p Ultra | 102.87 → 131.49 | 14.0 → 13.9 | 14.0 → 14.0 | 3.07 → 2.60 | 2 → 0 |
+
+All eight direct flights docked at 36.42–36.43 simulated seconds with full health. The slowest frame on the optimized WebGPU Ultra flight was 62.5 ms at 15.5 s. A repeat averaged 113.64 FPS with no measured intervals above 22 ms. Startup includes navigation, asset generation, shader preparation and an initial view of the docks. Browser and driver caches can influence it.
+
+The scenic test warms up for 30 frames and times 120 steady frames in each view. Each callback advances the route by 1/60 s. The last row divides the total 720 frames by elapsed time across the six views.
+
+| Scene and time | WebGPU High FPS | WebGPU Ultra FPS | WebGL2 High FPS | WebGL2 Ultra FPS |
+|---|---:|---:|---:|---:|
+| Early flight, 7 s | 144.0 → 141.6 | 82.7 → 89.5 | 116.8 → 144.0 | 81.9 → 125.2 |
+| Low cloud, 22 s | 137.1 → 144.0 | 89.1 → 102.2 | 112.2 → 144.0 | 84.3 → 129.9 |
+| Viaduct, 32 s | 144.0 → 144.0 | 136.0 → 144.0 | 112.2 → 144.0 | 91.4 → 144.0 |
+| High cloud, 118 s | 129.9 → 144.0 | 131.9 → 144.0 | 112.2 → 144.0 | 100.5 → 144.0 |
+| Falls, 295 s | 144.0 → 142.8 | 98.2 → 115.2 | 122.6 → 144.0 | 89.1 → 144.0 |
+| Berth, 334 s | 140.5 → 144.0 | 112.9 → 144.0 | 133.9 → 144.0 | 111.5 → 144.0 |
+| Combined | 139.7 → 143.4 | 104.7 → 118.9 | 117.8 → 144.0 | 92.1 → 138.0 |
+
+### What changed
+
+Separate WebGPU Ultra profiles sampled the opening and six scenic views. Each had 24 warm-up frames followed by 32 measured frames. CPU frame submission fell from 5.33 to 3.84 ms, averaging the seven medians. HUD work averaged 1.21 ms before and 0.42 ms after. For the GPU, summing median render-pass timestamps and averaging across views gave 6.97 and 6.60 ms. The full-screen composite with volumetric clouds still dominated the open-sky views. CPU and GPU work can overlap. The FPS tables exclude profiling overhead.
+
+- The main and shadow cameras can reject an entire batch when only the gap between islands is visible. No instances are removed from the models.
+- Steam and spray use a [separate particle pass](adr/0004-particle-pass.md) with the basin depth texture. The renderer avoids storing unused multisample color and depth data. The waterfall regenerates visible spray from simulation time and the courier sorts only visible puffs.
+- The weather map uses an extra 6 MiB for conservative distances to cloud banks. Rays skip four steps only in verified clear air, retaining the original sequence of sample positions. Seeded erosion generation avoids interpolating a lattice with itself.
+- Six instrument panels cache their artwork on whole device pixels. Live readings update in the same frame and a resize or scale change regenerates the artwork.
+- A repeated resize notification no longer clears a freshly rendered frame.
+
+### Follow-up checks
+
+The final WebGPU flights on the shared checkout averaged **143.88 FPS at 1080p High** and **116.69 FPS at 1440p Ultra**. Both docked at 36.42 s with full health and a worst interval of 27.8 ms. These runs include later art changes, with a peak of 6,292,299 submitted triangles. Use the fixed-scene table above to compare performance gains.
+
+After the timed comparison, a WebGL2 Ultra trace caught a 34.7 ms interval at 1.93 s. The maintenance aircraft entered the shadow camera for the first time, triggering shader compilation on both backends. The existing hidden dock render now includes that aircraft and restores its starting transform before presenting the quay. A follow-up flight on the updated scene averaged 130.01 FPS on WebGL2 Ultra with full health, no shader compilation during flight and no measured intervals above 22 ms.
+
+The visual comparison covered the opening, six scenic views, and six approach times from 0 to 14 s. Of 25 matched pairs with the HUD hidden across the four presets and both renderers, 21 were pixel-identical. Across the other four pairs, one pixel differed by more than eight levels in any 8-bit channel, with a maximum difference of nine. With the HUD enabled, 26 matched 1080p pairs showed small rasterization differences around the gauges and minimap. At most 119 pixels per frame (under 0.006%) differed by more than eight levels. An independent review found no visible loss of detail, readability or effects in the sampled WebGPU frames. Still images cannot rule out differences between checkpoints.
+
+## Earlier builds
+
 Windows desktop, NVIDIA GeForce RTX 4090, full headless Chromium 160 through Playwright, device pixel ratio 1. The WebGPU adapter reported NVIDIA Lovelace. The game and HUD ran throughout. These are browser animation-frame intervals. They include other work on the test machine and cannot isolate GPU time or measure physical display presentation. City and garden changes continued in the shared checkout during testing.
 
-## Continuous flight
+### Continuous flight
 
 The real-time direct flight runs from the first animation callback after readiness to docking. It does not skip the early frames, fast-forward, or use the capture driver. The trip lasts about 36.42 simulated seconds. The route ended with full hull integrity in all four runs. Ready time includes navigation, startup and the initial render. All interval columns are milliseconds.
 
@@ -15,7 +87,7 @@ The real-time direct flight runs from the first animation callback after readine
 
 The first timing pass revealed a 1,403 ms interval at High and 986 ms at Ultra. A startup trace reproduced the delay on the second measured animation frame. The first render now completes under the loading screen. WebGPU waits for each of the two loading renders to finish. Both backends allow a presentation cycle for each view. The first requestAnimationFrame timestamp starts the real-time clock. No GPU wait occurs during flight. A second test found a recurring delay around flight time 7.7 s as closer island materials first entered view. A single hidden render of the approach now prepares nearby foliage and shadows before presenting the quay. The camera and light transforms reset to the actual starting pose and physics stays at time zero.
 
-## Short comparisons
+### Short comparisons
 
 Each sample records 240 intervals after 30 warm-up frames during the assisted departure. The prototype was measured before the material, terrain, geometry, effects and lighting changes. The other short runs include the combined city and landscape. They preceded the change to startup timing.
 
@@ -27,7 +99,7 @@ Each sample records 240 intervals after 30 warm-up frames during the assisted de
 
 The prototype submitted up to 204 calls and 823,997 triangles. The revised WebGPU departure submitted up to 342 calls and 3,077,150 triangles, counting renderer passes. Much of the extra geometry is visible near Brasswick. High uses six indirect lighting steps per slice. Ultra uses eight.
 
-## Scenic route
+### Scenic route
 
 Each test seeks to a point on the longer flight, warms up for 30 frames and measures 120 consecutive intervals. The simulation advances 1/60 s per callback in these segments. Their results describe the render load of the sampled scenes. The smoke test visits the entire scenic route using accelerated simulation.
 
@@ -60,4 +132,9 @@ Run one command at a time from the root. Use `.\dev.cmd` for PowerShell. Other G
 ./dev run game benchmark
 ./dev run game benchmark -- --route
 ./dev run game benchmark -- --webgl
+./dev run game benchmark -- --webgl --flight
+./dev run game benchmark -- --webgl --route
+./dev run game benchmark -- --route --profile
 ```
+
+The optional CPU sampler writes a DevTools profile for each resolution under `apps/game/out/profiles/`. Run it separately because sampling adds overhead. Use the uninstrumented runs for FPS comparisons.

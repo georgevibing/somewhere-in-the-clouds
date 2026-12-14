@@ -7,7 +7,15 @@ const GOLD = 0xffc270,
   ENAMEL = 0x276568,
   SHADE = 0x281e27;
 const TURN = Math.PI * 2;
-type Vertex = [x: number, y: number, z: number, pigment: number, exposure?: number];
+type Vertex = [
+  x: number,
+  y: number,
+  z: number,
+  pigment: number,
+  exposure?: number,
+  s?: number,
+  t?: number,
+];
 
 export function casting() {
   const pos: number[] = [],
@@ -21,11 +29,11 @@ export function casting() {
       for (let i = 0; i <= n; i++) {
         const u = i / n,
           v = j / m;
-        const [x, y, z, paint, light = 1] = point(u, v, j);
+        const [x, y, z, paint, light = 1, s = u, t = v] = point(u, v, j);
         pos.push(x, y, z);
         tint.setHex(paint).multiplyScalar(light);
         color.push(tint.r, tint.g, tint.b);
-        uv.push(u, v);
+        uv.push(s, t);
         if (!i || !j) continue;
         const a = start + (n + 1) * (j - 1) + i - 1;
         indices.push(a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1);

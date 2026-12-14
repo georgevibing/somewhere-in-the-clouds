@@ -2,6 +2,15 @@
   "_generated": "by tools/assets/registry.py from licenses/asset_licenses.json; do not edit",
   "required": [
     {
+      "title": "Fraunces",
+      "author": "The Fraunces Project Authors",
+      "license": "OFL-1.1",
+      "license_url": "https://openfontlicense.org/",
+      "source": "https://cdn.jsdelivr.net/npm/@fontsource-variable/fraunces@5.3.1/files/fraunces-latin-wght-normal.woff2",
+      "credit": "Fraunces © 2020 The Fraunces Project Authors, SIL Open Font License 1.1",
+      "license_file": "licenses/fraunces-OFL.txt"
+    },
+    {
       "title": "Three.js r187",
       "author": "Three.js authors",
       "license": "MIT",
@@ -11,5 +20,7 @@
     }
   ],
   "third_party": [],
-  "ai_tools": []
+  "ai_tools": [
+    "OpenAI imagegen (built-in)"
+  ]
 }

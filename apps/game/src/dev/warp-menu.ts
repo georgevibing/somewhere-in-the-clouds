@@ -83,9 +83,11 @@ export function installWarpMenu(ctx: DevContext): void {
     });
     buttons[selected]?.el.scrollIntoView({ block: 'nearest' });
   };
+  let wasPaused = false;
   const setOpen = (open: boolean) => {
+    if (open) wasPaused = ctx.loop.paused;
     root.classList.toggle('open', open);
-    ctx.loop.paused = open;
+    ctx.loop.paused = open || wasPaused;
     if (open) select(selected);
   };
 

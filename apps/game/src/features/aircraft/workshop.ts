@@ -34,7 +34,7 @@ export const brass = 0xe9b56b,
 
 /** Forge shared finishes once for the frame, undercarriage and animated parts. */
 export function finishes() {
-  const { colour, relief, cloth } = clayMaps();
+  const { colour, relief, cloth, canvas } = clayMaps();
   const coat = (
     metalness: number,
     roughness: number,
@@ -55,7 +55,7 @@ export function finishes() {
   return {
     paint: coat(0.06, 0.87, relief, 1.48),
     metal: coat(0.58, 0.66, relief, 1.35),
-    textile: coat(0, 0.98, cloth, 1.12),
+    textile: coat(0, 0.98, cloth, 1.1, canvas),
     skin: coat(0.0, 0.82, relief, 0.13, null),
     light: new MeshStandardMaterial({
       vertexColors: true,
@@ -347,6 +347,23 @@ export class Workshop {
   }
   bolt(pos: Point, axis: Point, r: number, tint: number) {
     const t = 0.95 + 0.08 * Math.sin(pos[0] * 12 + pos[1] * 31 + pos[2] * 42);
+    // The tiny studs use a single hexagonal crown. Keep the recessed dimple
+    // and broader chamfer for exposed hinge pins at the player's shoulder.
+    if (r < 0.044) {
+      this.turn(
+        pos,
+        axis,
+        [
+          [-0.18 * r, 1.075 * r, 0.35],
+          [0.25 * r, r, 0.78],
+          [0.49 * r * t, 0.74 * r, 1.39],
+          [0.56 * r, 0, 0.72],
+        ],
+        tint,
+        6,
+      );
+      return;
+    }
     this.turn(
       pos,
       axis,

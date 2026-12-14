@@ -35,7 +35,8 @@ export function orchard(
     colors: number[] = [],
     coords: number[] = [],
     indices: number[] = [];
-  const leaves = sprigs();
+  // Reserve nine vertices per spray, about ten sprays on each of up to 19 clusters.
+  const leaves = sprigs(9 * 10 * 19 * sites.length);
   const farWood: number[] = [],
     farLeaves: number[] = [];
 

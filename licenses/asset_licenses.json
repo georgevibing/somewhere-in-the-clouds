@@ -85,17 +85,62 @@
       "date_added": "2026-12-14"
     },
     {
+      "id": "courier-flight-effects",
+      "files": [
+        "apps/game/src/features/world/flight-effects.ts",
+        "apps/game/src/features/world/wing-wake.ts",
+        "apps/game/src/features/world/impact.ts"
+      ],
+      "title": "Courier flight effects",
+      "license": "Project-owned (procedural)",
+      "attribution_required": false,
+      "used_for": "Exhaust, wing vortices, contact bursts, repairs and docking",
+      "generator": "apps/game/src/features/world/flight-effects.ts",
+      "date_added": "2026-12-14"
+    },
+    {
+      "id": "courier-instrument-voices-and-cues",
+      "files": [
+        "apps/game/src/platform/audio-cues.ts",
+        "apps/game/src/platform/audio-voices.ts"
+      ],
+      "title": "Courier instrument voices and cues",
+      "license": "Project-owned (procedural)",
+      "attribution_required": false,
+      "used_for": "Interactive flight and menu sounds",
+      "generator": "apps/game/src/platform/audio.ts",
+      "date_added": "2026-12-14"
+    },
+    {
       "id": "dock-tower-ironwork",
       "files": [
         "apps/game/public/assets/dock-ironwork.glb"
       ],
       "title": "Dock tower ironwork",
       "license": "Project-owned (procedural)",
-      "changes": "Original Blender 5.1 geometry with vertex colour and indexed surfaces",
+      "changes": "Original Blender 5.1 geometry with vertex colour and indexed surfaces. Production builds use lossless DEFLATE compression.",
       "attribution_required": false,
       "used_for": "Cast bronze window surrounds, sills, balconies and fluted piers at Brasswick Docks",
       "generator": "apps/game/tools/dock-ironwork.py",
       "date_added": "2026-12-14"
+    },
+    {
+      "id": "fraunces",
+      "files": [
+        "apps/game/public/assets/dispatch/fraunces.woff2"
+      ],
+      "title": "Fraunces",
+      "author": "The Fraunces Project Authors",
+      "license": "OFL-1.1",
+      "license_url": "https://openfontlicense.org/",
+      "source_url": "https://cdn.jsdelivr.net/npm/@fontsource-variable/fraunces@5.3.1/files/fraunces-latin-wght-normal.woff2",
+      "changes": "Unmodified Latin variable web font from Fontsource",
+      "attribution_required": true,
+      "credit_line": "Fraunces © 2020 The Fraunces Project Authors, SIL Open Font License 1.1",
+      "license_file": "apps/game/public/licenses/fraunces-OFL.txt",
+      "used_for": "Menus, instruments and flight notices",
+      "date_added": "2026-12-14",
+      "notes": "Verified against @fontsource-variable/fraunces 5.3.1. The accompanying notice comes from https://cdn.jsdelivr.net/npm/@fontsource-variable/fraunces@5.3.1/LICENSE."
     },
     {
       "id": "impact-sparks",
@@ -175,6 +220,62 @@
       "date_added": "2026-12-14"
     },
     {
+      "id": "somewhere-in-the-clouds-hero",
+      "files": [
+        "apps/game/public/assets/dispatch/hero.webp"
+      ],
+      "title": "Somewhere in the Clouds hero",
+      "license": "AI-generated (project-owned)",
+      "changes": "Encoded to WebP for the browser",
+      "attribution_required": false,
+      "used_for": "Title screen and loading illustration, based on in-game departure capture",
+      "tool": "OpenAI imagegen (built-in)",
+      "prompt": "Use case: stylized-concept. A lavish, original hand painted adventure game title-screen illustration, wide landscape 16:9 edge to edge, no text or lettering or UI at all. Image 1 is the in-game flight reference, use its unique courier plane, miniature world and colors as a guide, recompose completely without HUD or game controls. Panoramic cinematic key art, an exquisitely crafted storybook oil painting with sumptuous brushwork, tactile gouache, evocative 1930s aviation travel poster shapes and fine details. On the RIGHT side a charming little red and cream steam-powered monoplane seen up close in three-quarter rear view banking and flying up toward the right into dazzling luminous sunlit clouds. Clearly silhouetted heroic courier, large focal point centered around x=73%, y=54%, big round glowing gold furnace on the back of the red fuselage, stubby brass smokestacks, canvas wings and upright crimson tail marked with an ivory gear symbol, little goggled pilot in leather cap with a scarlet scarf flying behind. A delicate trail of twisting white steam. Above in the distance a striped ivory and red passenger zeppelin in clear silhouette at the upper right, further right below the plane an elaborate distant floating rock island covered with a brass clockwork city with pointed spires, arched bridges and waterfalls disappearing down into clouds. Exuberant sunlight and vast dramatic painterly billows of peach, apricot, gold, creamy ivory clouds along the right edge and rolling across bottom. Strong low sunlight from upper right catches the planes rivets. IMPORTANT layout for overlaid game logo and buttons later: the left 45 percent is open simple deep petrol blue to muted turquoise teal sky in shadow, uncluttered rich darker negative space, only hints of softly brushed wisps of mist or cloud, no objects or sun there. Rich dramatic atmospheric depth. No borders, no type, no HUD, no symbols outside of the plane.",
+      "date_added": "2026-12-14"
+    },
+    {
+      "id": "somewhere-in-the-clouds-hurt",
+      "files": [
+        "apps/game/public/assets/dispatch/hurt.webp"
+      ],
+      "title": "Somewhere in the Clouds hurt",
+      "license": "AI-generated (project-owned)",
+      "changes": "ImageGen reaction referencing the original project pilot instruments/aviator.png. Encoded at 384x384 to WebP for the browser",
+      "attribution_required": false,
+      "used_for": "Flight instrument pilot reaction on impact",
+      "tool": "OpenAI imagegen (built-in)",
+      "prompt": "Edit this exact square frame as an alternate single reaction sprite for a miniature aviator game. Precisely preserve the head position, zoom, crop, background pixel placement, lighting, handmade painted wooden model rendering, hair and all accessories in this supplied project image. Change ONLY the pilots facial expression to a very readable comical startled wince, as if bracing for a sudden landing. Both eyes squeezed tightly shut, two strong curved dark eyelids creasing upward like inverted Vs, pinched brows, small open dark O mouth gasping in fright, no smile. Sweet and expressive, uninjured. This is the blink frame of the exact supplied portrait. No text, logos, frames or marks. Square.",
+      "date_added": "2026-12-14"
+    },
+    {
+      "id": "somewhere-in-the-clouds-loss",
+      "files": [
+        "apps/game/public/assets/dispatch/loss.webp"
+      ],
+      "title": "Somewhere in the Clouds loss",
+      "license": "AI-generated (project-owned)",
+      "changes": "Second illustration pass using in-game courier reference. Encoded to WebP for the browser",
+      "attribution_required": false,
+      "used_for": "Illustrated flight loss and recovery",
+      "tool": "OpenAI imagegen (built-in)",
+      "prompt": "Use case: illustration-story. A single isolated, lovingly hand painted vignette on a fully TRANSPARENT background for a steampunk storybook flight games flight lost retry menu. Wide 2:1 small illustrated spot. At center a charming little red and cream steam-powered monoplane with a crumpled front propeller and one wing bent, sitting askew nose-down in a soft little mound of luminous fluffy pink and blue-grey clouds. One wisp of dark smoke drawing a graceful spiral above its crooked brass smokestack. Little round ginger-haired pilot in a leather cap, goggles and a long scarlet scarf peeking out of cockpit, safe but chagrined. Upright red tail with an ivory gear symbol, brass pipework, a few loose brass bolts falling. Side view. One well-defined compact silhouette, dramatic honey-gold sunset rim light, sophisticated painterly gouache textures and engraved details in a vintage aviation adventure storybook style. Charming, bittersweet and hopeful. No text at all, no UI, no border, no scene behind it. Nothing cropped or touching the edges. True alpha. Second pass. Use case: precise-object-edit. Image 1 is the transparent spot illustration to refine for a game. Image 2 is the courier in flight for design reference only. Keep the existing EXACT lovely face and red scarf, illustration style, composition, damaged plane, bent propeller, gold lighting, cloud mound and fully transparent background of image 1. Change only the styling details of the little aircraft to match the one in image 2: two short, dark charcoal, brass-banded exhaust chimneys immediately BEHIND the pilots seat, one puff of smoke curling up from those stacks instead of the current single stack in front. Keep the pilots face clearly readable. A round yellow-orange window with brass crossbars on the wine-red fuselage beneath the cockpit, a brass cog behind the window and some little brass pipes. Keep the ivory gear emblem on the red upright tail fin. Keep the rest of the design, wide aspect ratio with the entire plane fitting comfortably within frame and no additional scene. No lettering. Do not copy any game icons or UI. Transparent background.",
+      "date_added": "2026-12-14"
+    },
+    {
+      "id": "somewhere-in-the-clouds-title",
+      "files": [
+        "apps/game/public/assets/dispatch/title.webp"
+      ],
+      "title": "Somewhere in the Clouds title",
+      "license": "AI-generated (project-owned)",
+      "changes": "Encoded to WebP for the browser",
+      "attribution_required": false,
+      "used_for": "Title and loading screen lettering",
+      "tool": "OpenAI imagegen (built-in)",
+      "prompt": "Use case: logo-brand. Design a gorgeous custom hand lettered title logo asset for an original steampunk aviation storybook game. TRUE TRANSPARENT background. Wide landscape lockup, compact with no empty margin, ratio about 1.8:1. EXACT text, 3 lines: Somewhere above in the above Clouds. No other text or punctuation. Beautifully flourished vintage turn-of-the-century adventure poster lettering, skillfully drawn by a sign painter, extraordinarily legible and elegant, rich warm ivory faces with a subtle light honey gradient, finely beveled gilt brass rim, deep petrol blue outline, offset dark blue extruded short 3D shadow and fine copper keyline glints. Grand looping capital S and C, calligraphic swashes of real craftsmanship, strong bold decorative serif display lettering with a hint of jaunty italic. First word gently arched. Clouds is very large, across the full width and just as wide as Somewhere. in the small legible italic lowercase balanced neatly between two delicate symmetrical gold art nouveau wing ornaments. Tiny golden four-point star accents. A small intricate gilded winged cog with a star in it like an aviators pin centered at the very top. No big background shapes, no signboard, no clouds or plane drawings, no crest behind the lettering, no background. A timeless premium, magical and whimsical game logo. Legibility and correct spelling most important.",
+      "date_added": "2026-12-14"
+    },
+    {
       "id": "steam-courier-and-pilot",
       "files": [
         "apps/game/src/features/aircraft"
@@ -206,15 +307,17 @@
     {
       "id": "volumetric-weather-field",
       "files": [
-        "apps/game/src/render/atmosphere.ts"
+        "apps/game/src/render/atmosphere.ts",
+        "apps/game/src/render/cloud-volume.ts",
+        "apps/game/src/render/cloud-clearance.ts"
       ],
       "title": "Volumetric weather field",
       "license": "Project-owned (procedural)",
       "attribution_required": false,
-      "used_for": "Real-time generation in the game client",
-      "generator": "apps/game/src/render/atmosphere.ts",
+      "used_for": "Cloud density, clearance and erosion in the game client",
+      "generator": "apps/game/src/render/cloud-volume.ts",
       "date_added": "2026-12-14",
-      "notes": "Original code, generated locally at runtime. No paid calls or imported media."
+      "notes": "Generated locally with fixed seeds during startup. The main thread uses the same generators when workers are unavailable."
     },
     {
       "id": "webgpu-review-frames",

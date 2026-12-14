@@ -1,7 +1,44 @@
-import { InstancedMesh, Mesh, type Object3D } from 'three/webgpu';
+import {
+  BufferGeometry,
+  Color,
+  Float32BufferAttribute,
+  InstancedMesh,
+  Mesh,
+  MeshStandardNodeMaterial,
+  type Object3D,
+} from 'three/webgpu';
 import { expect, it } from 'vitest';
 import { createCity } from '../../src/features/city';
 import { landforms } from '../../src/features/city/cliffs';
+import { sprigs } from '../../src/features/city/foliage';
+import { summit } from '../../src/features/city/summit';
+
+it('keeps the outermost folded row and the triangle tolerance at the rim', () => {
+  const surface = new BufferGeometry();
+  const ring = (r: number, y: number) => [0, y, r, r, y, 0, 0, y, -r, -r, y, 0, 0, y, r];
+  const positions = [...ring(0, 0), ...ring(2, 0), ...ring(1, 2)];
+  surface.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  const { ground } = summit({ x: 0, y: 0, z: 0, r: 2 }, surface, 4, 2);
+  expect(ground(0.75, 0.75)).toBeCloseTo(1);
+  expect(ground(1, 1.00005)).toBeDefined();
+  expect(ground(1, 1.001)).toBeUndefined();
+  surface.dispose();
+});
+
+it('grows sprig buffers and excludes unused capacity from the finished geometry', () => {
+  const leaves = sprigs(1);
+  const white = new Color(0xffffff);
+  for (let i = 1; i <= 3; i++)
+    expect(leaves.point(i, 2, 3, 0, 1, 0, 0, 0, 0, white, i, 0.5)).toBe(i - 1);
+  leaves.indices.push(0, 1, 2);
+  const material = new MeshStandardNodeMaterial();
+  const { geometry } = leaves.finish('Test leaves', material);
+  for (const attr of Object.values(geometry.attributes)) expect(attr.count).toBe(3);
+  expect(Array.from(geometry.getAttribute('position').array)).toEqual([1, 2, 3, 2, 2, 3, 3, 2, 3]);
+  expect(Array.from(geometry.getAttribute('color').array)).toEqual([1, 1, 1, 2, 2, 2, 3, 3, 3]);
+  geometry.dispose();
+  material.dispose();
+});
 
 it('seats plants on the actual terrain triangles on both sides of the UV cut', () => {
   const terrain = landforms();

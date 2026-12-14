@@ -56,19 +56,11 @@ function finishTrim(factory: Foundry, trim: Trim, x: number, y: number, z: numbe
   factory.details.add(levels);
 }
 
-function balcony(bay: Bay) {
-  bay('sill', 0x624540, 0, -0.295, 1.161, 0.43, 0.084, 0.38);
+function balcony(bay: Bay, h = 0.509) {
+  const offset = 0.254 - h * 0.5;
+  bay('promenadeRail', ENAMEL, 0, offset, 0.994, 0.97, 1, 1);
   for (const sign of [-1, 1]) {
-    bay('corbel', bronze, sign * 0.141, -0.445, 1.11, 0.063, 0.135, 0.285);
-    bay('box', bronze, sign * 0.184, -0.108, 1.196, 0.026, 0.021, 0.293);
-  }
-  for (const y of [-0.225, -0.109])
-    bay('box', y === -0.109 ? bronze : iron, 0, y, 1.332, 0.415, 0.021, 0.022);
-  for (let i = -3; i <= 3; i++) {
-    const u = i * 0.064;
-    bay('rod', iron, u, -0.179, 1.331, 0.0085, 0.16, 0.0085);
-    if (Math.abs(i) === 3) bay('ball', gild, u, -0.097, 1.331, 0.017, 0.022, 0.017);
-    else bay('box', bronze, u, -0.168, 1.333, 0.032, 0.032, 0.018, Math.PI / 4);
+    bay('corbel', bronze, sign * 0.118, offset - 0.497, 1.106, 0.082, 0.193, 0.286);
   }
 }
 
@@ -150,6 +142,13 @@ function towerBays(
   }
 }
 
+// The gear hall encloses some faces of the towers. The great barrel roof
+// also rises in front of two floors of the central lantern.
+function behindHall(x: number, z: number, a: number, floor: number) {
+  if (z === -1107) return Math.sin(a) * (x - 165) < 0;
+  return z === -1125 && floor > 0 && Math.cos(a) > 0;
+}
+
 function towerWindows(
   factory: Foundry,
   site: District,
@@ -195,7 +194,7 @@ function towerWindows(
       const a = ((j + 0.5) * tau) / count;
       const tint = factory.rand() > 0.7 ? 0xffc15d : 0xff8529;
       const dark = factory.rand() < 0.18;
-      if (dark && !detail) continue;
+      if (behindHall(x, z, a, floor)) continue;
       const bay = bayAt(site, x, level, z, r, a);
       const width = detail ? 0.25 : 0.33;
       const inset = 1.063;
@@ -282,16 +281,7 @@ function stationClock(bay: Bay) {
 
 // Exposed shafts beside the great gear carry the boiler risers. Keep the
 // bottom of this gallery below the highest clear stretch of brickwork.
-function gallery(
-  site: District,
-  x: number,
-  y: number,
-  z: number,
-  r: number,
-  roof: number,
-  lowest: number,
-  hero: boolean,
-) {
+function gallery(site: District, x: number, y: number, z: number, r: number, lowest: number) {
   const { add } = site;
   const sill = y + (lowest - y) * 0.32;
   const lightHeight = Math.min(1.34 * r, (lowest - sill) * 0.51);
@@ -300,9 +290,16 @@ function gallery(
     add('drum', iron, x, height, z, 1.1 * r, 0.144 * r, 1.1 * r, 'metal');
     add('drum', bronze, x, height + 0.052 * r, z, 1.122 * r, 0.046 * r, 1.122 * r, 'metal');
   }
-  const count = hero ? 12 : 8;
+  const count = 12;
+  const shaft = lowest - belt;
+  const clock = x > 80 && x < 110 && z > -1050 && shaft > 1.3 * r;
+  const upperRows = Math.floor(shaft / (1.04 * r));
+  for (let i = 1; i < upperRows; i++) {
+    add('stringCourse', ENAMEL, x, belt + (shaft * i) / upperRows, z, r, r, r, 'metal');
+  }
   for (let j = 0; j < count; j++) {
     const a = ((j + 0.5) * tau) / count;
+    if (behindHall(x, z, a, 1)) continue;
     const centre = sill + lightHeight * 0.5;
     const bay = bayAt(site, x, centre, z, r, a);
     bay('rebate', 0x795141, 0, 0, 1.077, 0.226, (0.8 * lightHeight) / r, 1);
@@ -319,46 +316,251 @@ function gallery(
       0,
       a,
     );
-    if (hero) continue;
-    const pier = bayAt(site, x, y, z, r, (j * tau) / count);
-    const span = (lowest - y) / r;
-    pier('rod', 0x543b38, 0, span * 0.5, 0.994, 0.059, span, 0.083);
-    pier('cap', bronze, 0, span - 0.085, 1.035, 0.091, 0.23, 0.096);
-    pier('bell', bronze, 0, (sill - y) / r, 1.056, 0.089, 0.24, 0.071);
-  }
-  const centre = (belt + lowest) / 2;
-  if (x > 80 && x < 110 && z > -1050 && lowest - belt > 1.3 * r) {
-    stationClock(bayAt(site, x, centre, z, r, -0.16));
-  } else if (!hero && lowest - belt > 1.1 * r) {
-    // Narrow copper letter chutes on the taller factory fronts.
-    for (const side of [-1, 1]) {
-      const bay = bayAt(site, x, centre, z, r, (side * Math.PI) / 4);
-      const span = (lowest - belt) / r;
-      const joint = span / 2 - 0.22;
-      bay('rod', bronze, 0, -0.11, 1.089, 0.079, span - 0.22, 0.079);
-      site.add(
-        'elbow',
-        bronze,
-        x + side * 0.66 * r,
-        centre + joint * r,
-        z + 0.66 * r,
-        1.2 * r,
-        1.2 * r,
-        1.2 * r,
-        'metal',
+    for (let i = 0; i < upperRows; i++) {
+      if (clock && Math.cos(a) > 0.72) continue;
+      const centre = belt + (shaft * (i + 0.5)) / upperRows;
+      const window = bayAt(site, x, centre, z, r, a);
+      if ((j + i) % 3 === 1) {
+        window('ventRing', ENAMEL, 0, 0, 1.06, 0.179, 0.179, 1.8);
+        for (let l = -1; l <= 1; l++)
+          window('ledge', bronze, 0, l * 0.054, 1.056, 0.203, 0.034, 0.067);
+      } else {
+        const h = Math.min(0.94, (shaft * 0.61) / (r * upperRows));
+        window('rebate', bronze, 0, 0, 1.054, 0.211, h, 1);
+        window('ledge', 0x945839, 0, -0.54 * h, 1.094, 0.355, 0.075, 0.176);
+        window('wedge', gild, 0, 0.584 * h, 1.117, 0.09, 0.108, 0.09);
+        add(
+          'pane',
+          (j + Math.floor(x) + i) % 4 === 0 ? 0xfda742 : 0x863c24,
+          x + 1.054 * r * Math.sin(a),
+          centre,
+          z + 1.054 * r * Math.cos(a),
+          r * 0.211,
+          r * h,
+          1,
+          'glass',
+          0,
+          a,
+        );
+      }
+    }
+    const base = (sill - y) / r;
+    if (base > 1.17) {
+      const light = bayAt(site, x, y, z, r, a);
+      const h = Math.min(1.33, base * 0.57);
+      light('rebate', 0x774131, 0, base * 0.56, 1.056, 0.2, h, 1);
+      add(
+        'pane',
+        j % 3 === 0 ? 0xf17531 : 0x803722,
+        x + 1.056 * r * Math.sin(a),
+        y + base * r * 0.56,
+        z + 1.056 * r * Math.cos(a),
+        r * 0.2,
+        h * r,
+        1,
+        'glass',
         0,
-        (side * Math.PI) / 4 - Math.PI / 2,
+        a,
       );
-      bay('corbel', bronze, 0, -0.26, 1.032, 0.183, 0.25, 0.36);
-      bay('stud', gild, 0, -0.062, 1.208, 0.044, 0.044, 0.066);
-      for (const end of [-1, 1]) bay('rod', iron, 0, joint * end * 0.9, 1.089, 0.1, 0.122, 0.1);
+      light('sill', 0x835347, 0, base * 0.56 - 0.541 * h, 1.084, 0.327, 0.097, 0.213);
     }
-    if (lowest - belt > 2.65 * r) {
-      add('drum', iron, x, centre, z, 1.105 * r, 0.21 * r, 1.105 * r, 'metal');
-      add('drum', roof, x, centre + 0.091 * r, z, 1.16 * r, 0.078 * r, 1.16 * r, 'metal');
+  }
+  if (clock) stationClock(bayAt(site, x, (belt + lowest) / 2, z, r, -0.16));
+}
+// A row of boiler rooms and dispatch offices carries the small copper
+// roofs. Their arch pitch is determined by the unoccupied shaft below the
+// top windows. This also fits the short buildings on the outer islands.
+function workshops(
+  site: District,
+  street: District,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  lowest: number,
+  top: number,
+  style: number,
+  detail: boolean,
+) {
+  const count = detail ? 12 : 7;
+  const span = (lowest - y) / r;
+  const shift = Math.floor(Math.abs(Math.cos(x * 3 + z)) * count);
+  const height = Math.max(0, span - 0.18);
+  const floors = Math.max(1, Math.round(height / (style === 2 ? 1.38 : 1.04)));
+  const pitch = height / floors;
+  const width = detail ? 0.235 : 0.31;
+  const { add } = site;
+  const topLight = (top - lowest) / r;
+  const arc = (j: number) => ((j + 0.5) * tau) / count;
+  // The return of a sill hides the seam between the pane and masonry.
+  for (let j = 0; j < count; j++) {
+    const a = arc(j);
+    const bay = bayAt(street, x, lowest, z, r, a);
+    if (!detail) {
+      bay('ledge', 0xb7774b, 0, 0.124, 1.062, 0.492, 0.074, 0.243);
+      bay('wedge', gild, 0, Math.min(0.674, topLight - 0.24), 1.086, 0.105, 0.128, 0.146);
     }
+    const post = bayAt(street, x, lowest, z, r, (j * tau) / count);
+    post('pier', ENAMEL, 0, 0, 0.999, 0.91, topLight - 0.125, 1.14);
+    post('corbel', bronze, 0, topLight - 0.394, 1.103, 0.149, 0.248, 0.285);
+  }
+  add('stringCourse', ENAMEL, x, y + 0.219 * r, z, r, 1.4 * r, r, 'metal');
+  if (height < 0.58) return;
+  for (let i = 0; i < floors; i++) {
+    const base = 0.18 + i * pitch;
+    const level = y + (base + 0.515 * pitch) * r;
+    if (i > 0) add('stringCourse', ENAMEL, x, y + base * r, z, r, r, r, 'metal');
+    for (let j = 0; j < count; j++) {
+      const a = arc(j);
+      const pier = bayAt(street, x, y + r * base, z, r, (j * tau) / count);
+      pier('pier', ENAMEL, 0, 0, 1.003, detail ? 0.71 : 0.94, pitch, 1.16);
+      const bay = bayAt(street, x, level, z, r, a);
+      const index = (j + shift) % count;
+      const door = !detail && i === 0 && (index === 0 || index === 3);
+      const shop = !detail && !i && (style !== 2 || index === 0) && !door && index % 2 === 0;
+      const vent = !door && !shop && (style === 2 ? index % 2 === 1 : (index + i * 2) % 7 === 0);
+      if (vent) {
+        const scale = Math.min(pitch * 0.278, detail ? 0.154 : 0.221);
+        bay('ventRing', ENAMEL, 0, 0, 1.087, scale, scale, 1.55);
+        for (let l = -1; l <= 1; l++)
+          bay(
+            'ledge',
+            bronze,
+            0,
+            l * scale * 0.299,
+            1.073,
+            (l ? 1.19 : 1.32) * scale,
+            0.033,
+            0.059,
+          );
+        continue;
+      }
+      // Clockmakers use pairs of narrow lights. A boiler room has a
+      // tall window split by a stout brass transom above the work floor.
+      if (style === 1 && !detail && i > 0 && index % 2 === 0) {
+        const h = Math.min(0.791, pitch * 0.59);
+        for (const offset of [-0.134, 0.134]) {
+          const yaw = a + offset;
+          const frame = bayAt(site, x, level, z, r, yaw);
+          frame('rebate', 0xad7147, 0, 0, 1.05, 0.185, h, 1);
+          add(
+            'pane',
+            index % 3 === 0 ? 0x894327 : 0xf79c4a,
+            x + 1.05 * r * Math.sin(yaw),
+            level,
+            z + 1.05 * r * Math.cos(yaw),
+            0.185 * r,
+            h * r,
+            1,
+            'glass',
+            0,
+            yaw,
+          );
+        }
+        bay('ledge', bronze, 0, -0.539 * h, 1.054, 0.588, 0.064, 0.256);
+        bay('wedge', gild, 0, 0.51 * h, 1.071, 0.108, 0.19, 0.134);
+        continue;
+      }
+      const w = door ? 0.412 : shop ? 0.47 : !detail && style === 2 ? 0.395 : width;
+      const h = door
+        ? 0.88 * pitch
+        : style === 2
+          ? Math.min(1.45, 0.704 * pitch)
+          : Math.min(1.06, 0.6 * pitch);
+      const centre = level - (door ? 0.116 * r * pitch : 0);
+      const frame = bayAt(site, x, centre, z, r, a);
+      frame('rebate', door ? 0xbd864c : 0x985e41, 0, 0, 1.062, w, h, 1);
+      const key = (i * 2 + index + shift) % 5;
+      const tint = key === 0 ? 0xfda453 : key === 1 ? 0xff8138 : key === 2 ? 0x984125 : 0x4b2824;
+      add(
+        'pane',
+        door ? 0xf78e41 : tint,
+        x + 1.062 * r * Math.sin(a),
+        centre,
+        z + 1.062 * r * Math.cos(a),
+        r * w,
+        r * h,
+        1,
+        'glass',
+        0,
+        a,
+      );
+      if (door) {
+        for (const sign of [-1, 1]) {
+          bay(
+            'serviceDoor',
+            0x9b4432,
+            0.105 * sign,
+            -0.283 * pitch,
+            1.089,
+            0.208,
+            0.571 * pitch,
+            0.22,
+          );
+          bay('stud', gild, 0.028 * sign, -0.247 * pitch, 1.147, 0.017, 0.017, 0.061);
+        }
+        const base = bayAt(street, x, y, z, r, a);
+        for (let tread = 0; tread < 3; tread++) {
+          base(
+            'flagstone',
+            tread === 0 ? 0xac7854 : 0x896045,
+            0,
+            0.146 - tread * 0.055,
+            1.161 + tread * 0.167,
+            0.61 + 0.068 * tread,
+            0.23,
+            0.198,
+          );
+        }
+        if (style === 2) {
+          bay('sill', 0x654138, 0, 0.017 * pitch, 1.136, 0.576, 0.086, 0.343);
+          for (const s of [-1, 1])
+            bay('corbel', 0xb47c4d, 0.242 * s, -0.196 * pitch, 1.117, 0.066, 0.191 * pitch, 0.252);
+        } else {
+          bay('shopBlind', ENAMEL, 0, 0.099 * pitch, 1.038, 0.92, pitch * 0.92, 1);
+          for (const s of [-1, 1])
+            base('pier', ENAMEL, 0.282 * s, 0.079, 1.375, 0.313, 0.105 + 0.53 * pitch, 0.313);
+        }
+      } else {
+        bay('ledge', key === 2 ? 0xa5744b : bronze, 0, -0.524 * h, 1.056, 1.48 * w, 0.076, 0.217);
+        if (shop) {
+          bay('shopBlind', style === 1 ? 0x83ffeb : ENAMEL, 0, 0.302 * pitch, 1.012, 1, 1, 0.86);
+          bay('rod', iron, 0, -0.039, 1.082, 0.012, h * 0.91, 0.015);
+          bay('sill', bronze, 0, -0.52 * h, 1.155, 0.6, 0.071, 0.31);
+        }
+        if (!detail && style === 2) {
+          for (const y of [-0.176, 0.193])
+            bay('ledge', bronze, 0, h * y, 1.085, w * 1.22, 0.041, 0.09);
+        }
+        if (!detail && style === 0 && i === 1 && h > 0.5 && (index % 2 === 0 || shift % 2 === 1))
+          balcony(bay, h);
+      }
+      if (!shop)
+        bay('wedge', gild, 0, 0.576 * h - (door ? 0.116 * pitch : 0), 1.108, 0.091, 0.11, 0.117);
+    }
+  }
+  if (!detail && span > 1.5) {
+    const a = (shift * tau) / count;
+    const pipe = bayAt(street, x, y, z, r, a);
+    pipe('rod', bronze, 0, 0.48 * span, 1.14, 0.055, 0.96 * span, 0.055);
+    for (let i = 0; i <= floors; i++)
+      pipe('rod', iron, 0, 0.182 + i * pitch * 0.956, 1.14, 0.082, 0.112, 0.082);
+    street.add(
+      'elbow',
+      bronze,
+      x + 1.01 * r * Math.sin(a),
+      y + 0.96 * span * r,
+      z + 1.01 * r * Math.cos(a),
+      r,
+      r,
+      r,
+      'metal',
+      0,
+      a - Math.PI / 2,
+    );
   }
 }
+
 export function tower(
   factory: Foundry,
   site: District,
@@ -369,6 +571,7 @@ export function tower(
   h: number,
   style: number,
   detail: boolean,
+  street?: District,
 ) {
   const { add } = site;
   const { rand, solid } = factory;
@@ -376,7 +579,10 @@ export function tower(
   const patina = rand() > 0.24 ? 0x36777a : 0x963c32;
   const top = y + h;
   const hero = detail && r >= 12;
-  add('keep', bricks, x, y + h * 0.5, z, r, h, r, 'brick', 0, Math.sin(z));
+  const ratio = h / r;
+  const wall =
+    ratio < 2.8 ? 'lowKeep' : ratio < 4.88 ? 'keep' : ratio < 7.7 ? 'highKeep' : 'millKeep';
+  add(wall, bricks, x, y + h * 0.5, z, r, h, r, 'brick', 0, Math.sin(z));
   const close = hero && z > -960 && z < -860;
   const trim: Trim =
     close && factory.hasIronwork
@@ -388,15 +594,16 @@ export function tower(
   } else {
     add('eaves', ENAMEL, x, top, z, r, r, r, 'metal');
   }
-  add('bell', 0x58453f, x, y + 0.17 * r, z, 1.23 * r, 0.35 * r, 1.23 * r, 'brick');
+  if (z !== -1125) add('bell', 0x57443f, x, y + 0.17 * r, z, 1.23 * r, 0.35 * r, 1.23 * r, 'metal');
   solid(x, y + h * 0.5, z, r * 1.75, h, r * 1.75);
   const lowest = towerWindows(factory, site, x, y, z, r, h, detail, hero, close, patina, trim);
   finishTrim(factory, trim, x, y + h * 0.5, z, r);
   const central = z > -1250 && z < -980 && Math.abs(x) < 344;
-  if ((hero || central) && lowest - y > 2.13 * r) gallery(site, x, y, z, r, patina, lowest, hero);
+  if (hero && lowest - y > 2.13 * r) gallery(site, x, y, z, r, lowest);
+  if (!hero) workshops(site, street ?? site, x, y, z, r, lowest, top, style, detail);
 
   // The chimneys and clock tower silhouetted against the open western sky
   // are seen side-on from the viaduct, even when the drum is a small one.
   const exposed = central && z > -1128 && h > 44 && r >= 9.5;
-  crownRoof(factory, site, x, top, z, r, style, detail, hero || exposed, patina);
+  crownRoof(factory, site, x, top, z, r, style, detail, hero || exposed, patina, street ?? site);
 }

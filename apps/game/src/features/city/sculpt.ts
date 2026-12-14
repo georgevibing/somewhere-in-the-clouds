@@ -10,10 +10,15 @@ import {
   Vector3,
 } from 'three/webgpu';
 import { berthMoulds } from './berth-moulds';
+import { pavingStone } from './forecourt';
+import { gearMoulds } from './gear-moulds';
+import { hallMoulds } from './hall-moulds';
 import { mouldings } from './mouldings';
 import { quayMoulds } from './quay-station';
 import { roofMoulds } from './roofs';
 import { stationMoulds } from './station-moulds';
+import { viaductMoulds } from './viaduct-moulds';
+import { wheelMoulds } from './wheel';
 
 // Cross sections are drawn from the foot to the crown. The small elliptical
 // runout keeps adjacent courses from meeting in a mechanically perfect line.
@@ -159,33 +164,48 @@ function basalt() {
 }
 
 export function sculptedMoulds() {
-  const keep = turned([
-    [0, -0.5],
-    [1.022, -0.5],
-    [1.036, -0.47],
-    [1, -0.36],
-    [0.967, -0.12],
-    [0.998, 0.31],
-    [1.04, 0.47],
-    [1.01, 0.5],
-    [0, 0.5],
-  ]);
-  // Lathe UVs allocate equal space to every span, stretching the centre
-  // courses into stripes. Lay the mortar by height along the brick drum.
-  const uv = keep.getAttribute('uv');
-  const pos = keep.getAttribute('position');
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2.5, (pos.getY(i) + 0.5) * 3.2);
+  function keep(sides: number, wraps: number, courses: number) {
+    const wall = turned(
+      [
+        [0, -0.5],
+        [1.022, -0.5],
+        [1.036, -0.47],
+        [1, -0.36],
+        [0.967, -0.12],
+        [0.998, 0.31],
+        [1.04, 0.47],
+        [1.01, 0.5],
+        [0, 0.5],
+      ],
+      sides,
+    );
+    // Lathe UVs allocate equal space to every span, stretching the centre
+    // courses into stripes. Lay the mortar by height along the brick drum.
+    const uv = wall.getAttribute('uv');
+    const pos = wall.getAttribute('position');
+    for (let i = 0; i < uv.count; i++)
+      uv.setXY(i, uv.getX(i) * wraps, (pos.getY(i) + 0.5) * courses);
+    return wall;
+  }
   return {
     ...casement(),
     ...berthMoulds(),
     ...roofMoulds(),
     ...stationMoulds(),
+    ...hallMoulds(),
+    flagstone: pavingStone(),
+    ...gearMoulds(),
+    ...viaductMoulds(),
+    ...wheelMoulds(),
     ...quayMoulds(),
     flag: bunting(),
     basalt: basalt(),
     rock: slate(1),
     crag: slate(0),
-    keep,
+    lowKeep: keep(24, 2, 1.28),
+    keep: keep(24, 2, 2.38),
+    highKeep: keep(24, 2, 3.98),
+    millKeep: keep(24, 2, 6.12),
     cupola: turned(
       [
         [0, 0],
@@ -222,6 +242,7 @@ export function sculptedMoulds() {
       12,
       0.029,
     ),
+
     stack: turned([
       [0, 0],
       [0.99, 0],

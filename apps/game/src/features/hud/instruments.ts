@@ -1,6 +1,7 @@
 import type { Settings } from '../../core/settings';
 import type { Player } from '../player/player';
 import { bearing, wrap } from '../player/player';
+import { compress, motion, settle } from './motion';
 
 const gold = '#ecc37c',
   ivory = '#ffedc5',
@@ -16,10 +17,12 @@ export function instruments(
   p: Player,
   settings: Settings,
   portraitArt: HTMLImageElement,
+  flinchArt: HTMLImageElement,
+  traffic: readonly import('three/webgpu').Object3D[],
 ) {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('No 2D context');
-  const c = ctx;
+  let c: CanvasRenderingContext2D = ctx;
   // A single, tileable fleck and scratch glaze, reused on the painted metal.
   const tile = document.createElement('canvas');
   tile.width = tile.height = 192;
@@ -39,19 +42,90 @@ export function instruments(
   }
   const wear = c.createPattern(tile, 'repeat') ?? 'transparent';
   const face = '#dfb774';
+  const movement = motion();
 
-  let width = 0,
+  let layout = 0,
+    width = 0,
     height = 0,
     scale = 1;
   function resize() {
     const ratio = Math.min(2, devicePixelRatio);
-    canvas.width = innerWidth * ratio;
-    canvas.height = innerHeight * ratio;
-    scale = Math.min(canvas.width / 1672, canvas.height / 941) * settings.hudScale;
+    const w = Math.floor(innerWidth * ratio);
+    const h = Math.floor(innerHeight * ratio);
+    const next = Math.min(w / 1672, h / 941) * settings.hudScale;
+    if (layout && canvas.width === w && canvas.height === h && scale === next) return;
+    canvas.width = w;
+    canvas.height = h;
+    scale = next;
     width = canvas.width / scale;
     height = canvas.height / scale;
+    layout++;
   }
   resize();
+  // Rasterize the engraved parts once per layout. Crop on whole device pixels so the
+  // cached artwork and the live needles share the same subpixel alignment at any scale.
+  function panel<T extends unknown[]>(
+    left: number | 'right',
+    top: number | 'bottom',
+    w: number,
+    h: number,
+    paint: (...args: T) => void,
+  ) {
+    const art = document.createElement('canvas');
+    let revision = -1,
+      previous: T,
+      x = 0,
+      y = 0;
+    return (...args: T) => {
+      if (revision !== layout || args.some((value, i) => value !== previous[i])) {
+        if (revision !== layout) {
+          x = Math.floor((left === 'right' ? width - w : left) * scale);
+          y = Math.floor((top === 'bottom' ? height - h : top) * scale);
+          art.width = Math.ceil(w * scale) + 1;
+          art.height = Math.ceil(h * scale) + 1;
+        }
+        const layer = art.getContext('2d');
+        if (!layer) throw new Error('No instrument panel context');
+        const screen = c;
+        c = layer;
+        c.reset();
+        c.setTransform(scale, 0, 0, scale, -x, -y);
+        c.lineJoin = c.lineCap = 'round';
+        paint(...args);
+        c = screen;
+        revision = layout;
+        previous = args;
+      }
+      // Preserve the live pivot transform even for pre-rasterised brasswork.
+      c.drawImage(art, x / scale, y / scale, art.width / scale, art.height / scale);
+    };
+  }
+  function slide(
+    x: number,
+    y: number,
+    dx: number,
+    dy: number,
+    delay: number,
+    render: () => void,
+    turn = 0,
+    push = 0,
+  ) {
+    const t = settings.reduced ? 1 : movement.progress(delay);
+    const leave = settings.reduced
+      ? 0
+      : Math.min(1, Math.max(0, (p.deathTime - 0.22 + delay * 0.38) / 0.38)) ** 2;
+    if (t === 0 || leave === 1) return;
+    if (t === 1 && !leave && !push) return render();
+    const offset = 1 - settle(t) + leave;
+    const size = 1 - 0.23 * offset + (settings.reduced ? 0 : push);
+    c.save();
+    c.translate(x + dx * offset, y + dy * offset);
+    c.rotate(turn * offset);
+    c.scale(size, size);
+    c.translate(-x, -y);
+    render();
+    c.restore();
+  }
   function grad(y: number, h: number, colors: string[] = brass) {
     const paint = c.createLinearGradient(0, y, 0, y + h);
     for (const [i, v] of colors.entries()) paint.addColorStop(i / (colors.length - 1), v);
@@ -133,7 +207,7 @@ export function instruments(
   ) {
     c.textAlign = align;
     c.textBaseline = 'middle';
-    c.font = `bold ${size}px Georgia, serif`;
+    c.font = `680 ${size}px Fraunces, Georgia, serif`;
     c.lineWidth = 2.85;
     c.strokeStyle = '#1f130eb0';
     c.strokeText(text, x, y);
@@ -198,7 +272,7 @@ export function instruments(
       box(-3, -3, 6, 6, 0.5, '#ffe390');
     });
   }
-  function portrait() {
+  function portrait(flinch: number) {
     rim(65);
     c.save();
     c.beginPath();
@@ -206,6 +280,11 @@ export function instruments(
     c.clip();
     c.imageSmoothingQuality = 'high';
     c.drawImage(portraitArt, -64, -59, 128, 128);
+    if (flinch > 0) {
+      c.globalAlpha = flinch;
+      c.drawImage(flinchArt, -64, -59, 128, 128);
+      c.globalAlpha = 1;
+    }
     const shade = c.createRadialGradient(3, 3, 36, 0, 0, 55);
     shade.addColorStop(0, '#2d120700');
     shade.addColorStop(0.82, '#160d0936');
@@ -213,11 +292,10 @@ export function instruments(
     oval(0, 0, 55, 55, shade);
     c.restore();
   }
-  function gauges() {
+  const gaugeFace = panel(0, 'bottom', 355, 190, () => {
     local(100, height - 83, 0, () => {
       plaque(62, -15, 170, 59);
       label('↥', 105, 14, 30);
-      label(`${Math.round(1542 + p.pos.y).toLocaleString('en-US')} m`, 167, 16, 24);
       rim(81);
       oval(0, 0, 67, 67, grad(-67, 135, ['#282225', '#171718', '#302921']), face, 1);
       oval(0, 0, 67, 67, wear);
@@ -235,6 +313,19 @@ export function instruments(
           bolt(45, 0, 1.9);
         });
       }
+    });
+  });
+  const gaugeTrim = panel(0, 'bottom', 160, 68, () => {
+    local(100, height - 83, 0, () => {
+      label('km/h', 0, 48, 17);
+      cog(-64, 52, 29);
+      bolt(-64, 52, 8);
+    });
+  });
+  function gauges() {
+    gaugeFace();
+    local(100, height - 83, 0, () => {
+      label(`${Math.round(1542 + p.pos.y).toLocaleString('en-US')} m`, 167, 16, 24);
       local(0, 0, 0.81 * Math.PI + Math.min(1, (p.speed * 3.6) / 225) * Math.PI * 1.38, () => {
         path(
           'M -12 -4 L 53 0 L -12 4 Z',
@@ -245,10 +336,8 @@ export function instruments(
       });
       bolt(0, 0, 9);
       label(String(Math.round(p.velocity.length() * 3.6)), 0, 25, 30);
-      label('km/h', 0, 48, 17);
-      cog(-64, 52, 29);
-      bolt(-64, 52, 8);
     });
+    gaugeTrim();
   }
   function compass() {
     const x = width / 2;
@@ -271,13 +360,15 @@ export function instruments(
     }
     shadow(false);
   }
-  function map() {
+  function clipMap() {
+    c.beginPath();
+    c.arc(0, 0, 82, 0, tau);
+    c.clip();
+  }
+  const mapFace = panel('right', 0, 235, 230, () => {
     local(width - 115, 111, 0, () => {
       rim(94);
-      c.save();
-      c.beginPath();
-      c.arc(0, 0, 82, 0, tau);
-      c.clip();
+      clipMap();
       box(-83, -83, 166, 166, 0, grad(-83, 166, ['#1e2c32', '#34474a', '#293c41']));
       box(-83, -83, 166, 166, 0, wear);
       for (const r of [37, 64]) {
@@ -298,6 +389,13 @@ export function instruments(
         line(-85, i * 26, 85, i * 26, '#d6b17c1c', 1);
         line(i * 26, -85, i * 26, 85, '#d6b17c1c', 1);
       }
+    });
+  });
+  function map() {
+    mapFace();
+    local(width - 115, 111, 0, () => {
+      c.save();
+      clipMap();
       c.rotate(-p.heading);
       const unit = 80 / Math.max(310, p.destination.distanceTo(p.pos) * 1.25);
       for (const [x, z, r] of [
@@ -351,6 +449,22 @@ export function instruments(
       c.setLineDash([2, 4]);
       line(0, 0, dx, dz, '#e8c884b0', 1.5);
       c.setLineDash([]);
+      for (const craft of traffic) {
+        const x = craft.position.x - p.pos.x,
+          z = craft.position.z - p.pos.z;
+        const proximity = Math.hypot(x, z);
+        const vertical = Math.abs(craft.position.y - p.pos.y);
+        const alpha = Math.min(1, (160 - proximity) / 42, (60 - vertical) / 21);
+        if (alpha <= 0) continue;
+        // Give nearby traffic enough separation from the centre arrow at
+        // long range, even when the map has zoomed out to show the port.
+        const scale = Math.max(unit, 15 / Math.max(1, proximity));
+        c.globalAlpha = alpha;
+        const close = proximity < 48 && vertical < 16;
+        const r = close ? 4.5 + Math.sin(time * 8) * 0.9 : 3.3;
+        oval(x * scale, z * scale, r, r, close ? '#ff8b55' : '#aadee0', ink, 1.35);
+        c.globalAlpha = 1;
+      }
       if (!p.cleared) diamond(dx, dz, 1);
       c.restore();
       shadow();
@@ -358,42 +472,337 @@ export function instruments(
       shadow(false);
     });
   }
-  function actions() {
-    const icons = [
-      'M -17 13 L3 -7 A11 11 0 0 1 17 -18 L10 -10 L14 -6 L21 -12 A11 11 0 0 1 7 -2 L-12 18 Q-20 21 -17 13Z',
-      'M-18 17 L-5 -6 L17 -18 L6 5 Z M-7 6 L3 1 L0 -2 Z',
-      'M-20 -10 H-9 L-6 -15 H6 L10 -10 H20 V14 H-20 Z M-9 2 A9 9 0 1 0 9 2 A9 9 0 1 0 -9 2',
-      '',
-    ];
-    for (let i = 0; i < 4; i++)
+  const buttons = Array.from({ length: 4 }, (_, i) =>
+    panel('right', 'bottom', 303 - i * 68, 115, (assist: boolean, repairing: boolean) => {
+      const icons = [
+        'M -17 13 L3 -7 A11 11 0 0 1 17 -18 L10 -10 L14 -6 L21 -12 A11 11 0 0 1 7 -2 L-12 18 Q-20 21 -17 13Z',
+        'M-18 17 L-5 -6 L17 -18 L6 5 Z M-7 6 L3 1 L0 -2 Z',
+        'M-20 -10 H-9 L-6 -15 H6 L10 -10 H20 V14 H-20 Z M-9 2 A9 9 0 1 0 9 2 A9 9 0 1 0 -9 2',
+        '',
+      ];
       local(width - 263 + i * 68, height - 75, 0, () => {
         plaque(-32, -32, 64, 64, 10);
         if (i === 3) cog(0, 0, 22);
         else
           path(
             icons[i] ?? '',
-            i === 1 && p.assist
+            i === 1 && assist
               ? '#ffb527'
-              : i === 0 && p.repair
-                ? '#705d43'
+              : i === 0 && repairing
+                ? '#98ceb6'
                 : grad(-20, 40, [ivory, '#bc9466']),
             ink,
             1.5,
           );
         box(-15, 31, 30, 22, 4, '#c7a677', ink, 2);
         c.fillStyle = ink;
-        c.font = 'bold 17px Georgia';
+        c.font = 'bold 17px Fraunces, Georgia';
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.fillText(['1', '2', '3', 'Esc'][i] ?? '', 0, 43);
       });
+    }),
+  );
+  const bars = panel(105, 0, 290, 126, (health: number, steam: number, trace: number) => {
+    cog(167, 82, 28);
+    for (const [y, w, value, palette] of [
+      [26, 247, health, ['#ed8769', '#b3392c', '#6a201a']],
+      [55, 220, steam, ['#75cce1', '#2487a8', '#164356']],
+    ] as const) {
+      plaque(126, y, w, 30, 13);
+      if (y === 26 && trace > health) box(133, y + 7, (w - 14) * trace, 16, 7, '#ffb871');
+      box(133, y + 7, Math.max(0, (w - 14) * value), 16, 7, grad(y + 7, 16, [...palette]));
+      box(133, y + 7, w - 14, 16, 7, wear);
+      line(138, y + 8.8, w + 112, y + 8.8, '#ffe99957', 1);
+      bolt(121 + w, y + 15);
+    }
+  });
+  const cameo = panel(0, 0, 152, 144, (flinch: number) => {
+    local(82, 71, 0, () => portrait(flinch));
+  });
+  const mission = panel(0, 0, 450, 245, (title: string, instruction: string) => {
+    shadow();
+    cog(37, 182, 19);
+    label('i', 37, 182, 20);
+    label(title, 66, 184, 26, 'left');
+    box(55, 207, 16, 16, 2, '#180f0ba0', ivory, 2);
+    if (p.cleared) line(58, 214, 63, 220, gold, 3);
+    if (p.cleared) line(63, 220, 76, 204, gold, 3);
+    label(instruction, 84, 216, 20, 'left');
+    shadow(false);
+  });
+  const tip = p.destination.clone();
+  let time = 0,
+    message = '',
+    accent = gold,
+    ttl = 0,
+    duration = 0,
+    hoverIndex = -1;
+  let health = 1,
+    trail = 1,
+    boost = 0,
+    dock = 0,
+    mooringAge = 0,
+    taskAge = 1,
+    task = '',
+    hit = 0,
+    firstHit = 0,
+    flinch = 0,
+    cooldown = 0,
+    assisted = false,
+    cooling = false,
+    moored = false;
+  const highlight = [0, 0, 0, 0];
+  const hoverNames = ['Repair airframe', 'Autopilot', 'Change camera', 'Pause flight'];
+  function notify(text: string, tint = gold, length = 1.65) {
+    message = text;
+    accent = tint;
+    ttl = duration = length;
+  }
+  function reset() {
+    health = trail = p.health;
+    firstHit = hit = p.hitId;
+    ttl = boost = dock = cooldown = flinch = 0;
+    cooling = assisted = moored = false;
+    hoverIndex = -1;
+    mooringAge = taskAge = 0;
+    movement.enter();
+    highlight.fill(0);
+  }
+  function step(dt: number) {
+    time += dt;
+    movement.step(dt);
+    const nextTask = instruction();
+    taskAge = task && task !== nextTask ? 0 : Math.min(1, taskAge + dt);
+    task = nextTask;
+    if (p.docked && !moored) mooringAge = 0;
+    if (p.docked) mooringAge += dt;
+    ttl = Math.max(0, ttl - dt);
+    const smooth = (x: number, target: number, speed: number) =>
+      target + (x - target) * Math.exp(-speed * dt);
+    health = smooth(health, p.health, p.health > health ? 5 : 21);
+    trail = smooth(trail, p.health, p.impact > 0.5 ? 0 : 4);
+    boost = smooth(boost, p.boosting ? 1 : 0, 7);
+    dock = smooth(dock, p.docked && !p.launching ? 1 : 0, 8);
+    for (let i = 0; i < 4; i++)
+      highlight[i] = smooth(highlight[i] ?? 0, hoverIndex === i ? 1 : 0, 15);
+    if (p.hitId !== hit) {
+      flinch = 0.84;
+      const cause =
+        p.contactKind === 'aircraft'
+          ? 'Midair collision'
+          : p.contactKind === 'ground'
+            ? 'Hard landing'
+            : 'Collision';
+      if (p.dead) ttl = 0;
+      else notify(`${cause}  ·  ${Math.round(p.health * 100)}% hull`, '#ff9874', 2);
+    } else if (p.repair > cooldown) notify('Airframe patched', '#9ff9d9');
+    else if (!p.dead && !p.repair && cooldown > 0) notify('Repair kit ready', '#9ff9d9');
+    else if (p.cooling !== cooling)
+      notify(p.cooling ? 'Rebuilding steam' : 'Steam ready', '#9ce5ff');
+    else if (!p.dead && !p.docked && p.assist !== assisted)
+      notify(p.assist ? (p.touring ? 'Scenic flight' : 'Autopilot engaged') : 'Manual control');
+    if (p.docked && !moored) ttl = 0;
+    if (!p.dead) flinch = Math.max(0, flinch - dt);
+    hit = p.hitId;
+    cooldown = p.repair;
+    assisted = p.assist;
+    cooling = p.cooling;
+    moored = p.docked;
+  }
+  function readouts() {
+    if (boost > 0.004 || p.cooling) {
+      c.globalAlpha = p.cooling ? 0.88 : boost;
+      shadow();
+      label(p.cooling ? 'Recharging' : 'Boost', 192, 106, 19, 'left', '#adf0ff');
+      shadow(false);
+      c.globalAlpha = 1;
+    }
+    if (p.health < 0.999 && !p.dead) {
+      shadow();
+      label(
+        `${Math.round(100 * p.health)}%`,
+        392,
+        42,
+        19,
+        'left',
+        p.health < 0.35 ? '#ff9b7f' : ivory,
+      );
+      shadow(false);
+    }
+  }
+  function actionStrip() {
+    for (let i = 0; i < 4; i++) {
+      const elapsed = movement.keyTime(i);
+      const hover = highlight[i] ?? 0;
+      const x = width - 263 + i * 68;
+      const y = height - 75;
+      const press = compress(elapsed);
+      slide(
+        x,
+        y,
+        0,
+        124,
+        0.17 + i * 0.045,
+        () => {
+          buttons[i]?.(i === 1 && p.assist, i === 0 && p.repair > 0);
+          const pulse = Math.max(0, 1 - elapsed / 0.38);
+          const tint = i === 0 && p.repair ? '#9ff9d9' : ivory;
+          if (hover + pulse > 0.005) {
+            c.globalAlpha = Math.min(1, hover + pulse * 2);
+            box(x - 31, y - 31, 62, 62, 9, '#ffb74c33', tint, 2);
+            if (pulse > 0 && !settings.reduced) {
+              const r = 31 + 12 * (1 - pulse);
+              c.globalAlpha = pulse ** 2;
+              box(x - r, y - r, 2 * r, 2 * r, 11, 'transparent', tint, 3);
+            }
+            c.globalAlpha = 1;
+          }
+          if (i === 0) cooldownDial();
+        },
+        0.06,
+        hover * 0.06 + press,
+      );
+    }
+  }
+  function cooldownDial() {
+    if (p.repair > 0) {
+      local(width - 263, height - 75, 0, () => {
+        oval(0, 0, 23, 23, '#0c212385');
+        c.beginPath();
+        c.arc(0, 0, 23, -tau / 4, tau * (0.75 - p.repair / 12));
+        c.strokeStyle = '#92f8db';
+        c.lineWidth = 3.5;
+        c.stroke();
+        shadow();
+        label(String(Math.ceil(p.repair)), 0, 1, 24);
+        shadow(false);
+      });
+    }
+  }
+  function feedback() {
+    actionStrip();
+    const hint =
+      hoverNames[hoverIndex] ??
+      (p.active && !p.repair && p.health < 0.8 ? '1   Repair airframe' : '');
+    if (hint) {
+      shadow();
+      label(hint, width - 160, height - 135, 21);
+      shadow(false);
+    }
+    if (ttl > 0) {
+      const elapsed = duration - ttl;
+      const open = settings.reduced ? 1 : settle(elapsed / 0.29);
+      const close = settings.reduced ? 0 : Math.max(0, 1 - ttl / 0.25) ** 2;
+      c.globalAlpha = Math.min(1, elapsed * 14, ttl * 5);
+      local(width / 2, height - 95 + 32 * (1 - open) + 60 * close, 0, () => {
+        const w = Math.max(216, message.length * 12 + 82);
+        c.scale(0.72 + 0.28 * open - 0.22 * close, 0.64 + 0.36 * open - 0.3 * close);
+        box(-w / 2, -24, w, 48, 22, '#0c222eee', accent, 1.7);
+        for (const side of [-1, 1]) {
+          local(side * (w / 2 - 22), 0, tau * 0.125 + side * (1 - open) * 2, () =>
+            box(-4, -4, 8, 8, 1, accent),
+          );
+        }
+        label(message, 0, 0, 22, 'center', ivory);
+      });
+      c.globalAlpha = 1;
+    }
+    if (dock > 0.006) delivery();
+  }
+
+  // A postal badge locks on its pin, then opens the two sets of feathers.
+  // Time the three beats to the latch, answer bell and final high note.
+  function delivery() {
+    const age = settings.reduced ? 2 : mooringAge;
+    const pin = settle(age / 0.34);
+    const open = settle((age - 0.13) / 0.42);
+    const text = settle((age - 0.19) / 0.4);
+    const retreat = settings.reduced || !p.launching ? 0 : 1 - dock;
+    c.globalAlpha = dock;
+    local(width / 2, 115 - 45 * retreat, 0, () => {
+      shadow();
+      local(0, 76 + 16 * (1 - text), 0, () => {
+        c.scale(0.92 + 0.08 * text, 0.85 + 0.15 * text);
+        c.globalAlpha *= Math.min(1, text);
+        label('Brasswick Docks', 0, 0, 45);
+        box(-158, 28, 316, 44, 21, '#102733ed', gold, 2);
+        label('Delivery complete', 0, 50, 24, 'center', '#ffe097');
+        for (const side of [-1, 1]) {
+          line(161 * side, 50, (161 + 54 * open) * side, 50, gold, 2);
+          diamond((172 + 56 * open) * side, 50, 0.72);
+        }
+      });
+      shadow(false);
+      for (const side of [-1, 1]) {
+        local(0, 0, (1 - open) * side * 0.55, () => {
+          c.scale(side * (0.15 + 0.85 * open), 1);
+          for (let j = 2; j >= 0; j--) {
+            const y = j * 13 - 13;
+            const x = 119 - j * 20;
+            path(
+              `M15 ${y} Q42 ${y - 15} ${x} ${y - 7} Q${x - 12} ${y + 9} ${x - 34} ${y + 8} L18 ${y + 13} Z`,
+              grad(y - 12, 26),
+              ink,
+              2.4,
+            );
+            line(33, y - 1, x - 20, y - 5, '#fff6b8', 1.8);
+          }
+        });
+      }
+      local(0, 0, (1 - pin) * -0.5, () => {
+        c.scale(pin, pin);
+        cog(0, 0, 42);
+        oval(0, 0, 28, 28, grad(-28, 56, ['#498488', '#133845', '#091b29']), gold, 2);
+        path(
+          'M-16 -2 L-10 -7 L-3 1 L13 -14 L18 -9 L-3 14 Z',
+          grad(-13, 26, ['#fff3c7', '#ffc258']),
+          ink,
+          1.3,
+        );
+      });
+      // One glint runs from the centre to each wingtip.
+      for (let i = 0; i < 8; i++) {
+        const u = (age - 0.33 - 0.074 * (i >> 1)) / 0.53;
+        if (u <= 0 || u >= 1) continue;
+        const size = Math.sin(Math.PI * u);
+        local(
+          (i % 2 ? 1 : -1) * (45 + 19 * (i >> 1) + u * 30),
+          -8 - 27 * u + 11 * Math.cos(i * 17),
+          0,
+          () => {
+            c.scale(size, size);
+            path('M0 -14 L2 -2 L10 0 L2 2 L0 14 L-2 2 L-10 0 L-2 -2 Z', '#fff7ad');
+          },
+        );
+      }
+    });
+    c.globalAlpha = 1;
+  }
+  function instruction() {
+    return p.outside
+      ? 'Strong winds · Turn back'
+      : p.touring
+        ? p.leg
+        : p.health <= 0
+          ? 'Airframe lost'
+          : p.docked
+            ? 'Docked at Brasswick'
+            : p.cleared
+              ? 'Explore the outer islands'
+              : p.distance < 150
+                ? p.speed > 14
+                  ? 'Slow to 50 km/h at the ring'
+                  : 'Align with the landing ring'
+                : 'Land at Brasswick Docks';
   }
   function draw(camera: import('three/webgpu').PerspectiveCamera) {
+    if (!canvas.width || !canvas.height) return;
     c.setTransform(scale, 0, 0, scale, 0, 0);
     c.clearRect(0, 0, width, height);
     c.lineJoin = 'round';
     c.lineCap = 'round';
-    if (p.impact > 0) {
+    if (p.impact > 0 || p.repair > 10.85 || (p.health < 0.3 && !p.dead)) {
       const flash = c.createRadialGradient(
         width / 2,
         height / 2,
@@ -403,76 +812,135 @@ export function instruments(
         width * 0.57,
       );
       flash.addColorStop(0, '#ca300000');
-      flash.addColorStop(1, `rgba(211,43,0,${p.impact * 0.63})`);
+      const low = p.health < 0.3 && !p.dead ? 0.12 + 0.045 * Math.sin(time * 5) : 0;
+      flash.addColorStop(
+        1,
+        p.repair > 10.85 && p.impact < 0.3
+          ? `rgba(77,244,208,${0.42 * Math.sin((Math.PI * (12 - p.repair)) / 1.15)})`
+          : `rgba(211,43,0,${p.impact * 0.63 + low})`,
+      );
       c.fillStyle = flash;
       c.fillRect(0, 0, width, height);
     }
-    cog(167, 82, 28);
-    for (const [y, w, value, palette] of [
-      [26, 247, p.health, ['#ed8769', '#b3392c', '#6a201a']],
-      [55, 220, p.steam, ['#75cce1', '#2487a8', '#164356']],
-    ] as const) {
-      plaque(126, y, w, 30, 13);
-      box(133, y + 7, Math.max(0, (w - 14) * value), 16, 7, grad(y + 7, 16, [...palette]));
-      box(133, y + 7, w - 14, 16, 7, wear);
-      line(138, y + 8.8, w + 112, y + 8.8, '#ffe99957', 1);
-      bolt(121 + w, y + 15);
-    }
-    local(82, 71, 0, portrait);
-    shadow();
-    cog(37, 182, 19);
-    label('i', 37, 182, 20);
-    label(
-      p.touring ? 'Scenic flight' : p.cleared ? 'Free flight' : 'The Brasswick Run',
-      66,
-      184,
-      26,
-      'left',
+    const kick = settings.reduced ? 0 : p.impact ** 2 * Math.sin((1 - p.impact) * 12);
+    const mend = Math.max(0, p.repair - 11);
+    slide(
+      82,
+      71,
+      -385,
+      0,
+      0.065,
+      () => {
+        bars(Math.round(health * 240) / 240, p.steam, Math.round(trail * 240) / 240);
+        readouts();
+        if (mend > 0 && !settings.reduced) {
+          const x = 135 + 230 * health;
+          local(x, 41, 0, () => {
+            c.globalAlpha = Math.sin(mend * Math.PI);
+            path('M0 -16 L3 -3 L12 0 L3 3 L0 16 L-3 3 L-12 0 L-3 -3 Z', '#c7fff2');
+          });
+        }
+      },
+      0,
+      -kick * 0.025,
     );
-    box(55, 207, 16, 16, 2, '#180f0ba0', ivory, 2);
-    label(
-      p.outside
-        ? 'Strong winds · Turn back'
-        : p.touring
-          ? p.leg
-          : p.health <= 0
-            ? 'Rebuilding airframe…'
-            : p.docked
-              ? 'Docked · W to take off'
-              : p.cleared
-                ? 'Explore the outer islands'
-                : p.distance < 150
-                  ? p.speed > 14
-                    ? 'Slow to 50 km/h at the ring'
-                    : 'Align with the landing ring'
-                  : 'Land at Brasswick Docks',
-      84,
-      216,
-      20,
-      'left',
+    slide(
+      82,
+      71,
+      -142,
+      -28,
+      0,
+      () => {
+        cameo(Math.min(1, Math.round(flinch * 60) / 6));
+      },
+      -0.4,
+      -kick * 0.09 + Math.sin(mend * Math.PI) * 0.035,
     );
-    shadow(false);
-    compass();
-    map();
-    gauges();
-    actions();
-    if (p.active && !p.cleared && !p.touring) {
-      const tip = p.destination.clone();
-      if (!p.touring) tip.y -= 2.45;
+    slide(
+      37,
+      194,
+      -465,
+      0,
+      0.18,
+      () => {
+        mission(
+          p.touring ? 'Scenic flight' : p.cleared ? 'Free flight' : 'The Brasswick Run',
+          instruction(),
+        );
+      },
+      0,
+      0.04 * Math.sin(Math.PI * Math.min(1, taskAge / 0.3)),
+    );
+    slide(width / 2, 37, 0, -94, 0.1, compass);
+    slide(width - 115, 111, 200, -50, 0.115, map, 0.42);
+    slide(100, height - 83, -52, 189, 0.045, gauges, -0.27);
+    feedback();
+    if (!p.dead && !p.cleared && !p.touring && (p.active || p.distance < 160)) {
+      tip.copy(p.destination);
+      tip.y -= 2.45;
       tip.project(camera);
-      if (tip.z < 1 && tip.z > 0 && Math.abs(tip.x) < 0.94 && Math.abs(tip.y) < 0.77)
+      if (
+        tip.z < 1 &&
+        tip.z > 0 &&
+        Math.abs(tip.x) < 0.94 &&
+        Math.abs(tip.y) < 0.77 &&
+        p.distance > 8
+      )
         diamond(((tip.x + 1) * width) / 2, ((1 - tip.y) * height) / 2, 0.67);
+      if (
+        tip.z < 1 &&
+        tip.z > 0 &&
+        p.distance > 12 &&
+        p.distance < 95 &&
+        Math.abs(tip.x) < 1 &&
+        ttl === 0 &&
+        tip.y < -0.77 &&
+        p.pos.y > p.destination.y + 7
+      ) {
+        const x = width / 2 + Math.min(width * 0.23, Math.max(-width * 0.23, (tip.x * width) / 2));
+        local(x, height * 0.84, 0, () => {
+          shadow();
+          label('Descend to the ring', 0, -32, 21);
+          diamond(0, 0, 0.81);
+          const a = settings.reduced ? 0 : 3 * Math.sin(time * 5);
+          line(-9, 12 + a, 0, 20 + a, gold, 3);
+          line(9, 12 + a, 0, 20 + a, gold, 3);
+          shadow(false);
+        });
+      }
     }
-    if (!p.active || p.assist) {
+    if (
+      p.active &&
+      !p.assist &&
+      !p.cleared &&
+      p.elapsed < 7 &&
+      p.hitId === firstHit &&
+      !p.boosting &&
+      ttl === 0
+    ) {
+      c.globalAlpha = Math.min(1, p.elapsed * 2, 7 - p.elapsed);
+      shadow();
+      label(
+        'A D   Turn     ·     ↑ ↓   Climb / dive     ·     Space   Boost     ·     E   Autopilot',
+        width / 2,
+        height - 34,
+        18,
+      );
+      shadow(false);
+      c.globalAlpha = 1;
+    }
+    if (!p.dead && (!p.active || p.assist)) {
       const hint = p.assist
-        ? 'Autopilot engaged   ·   Steer to take control'
+        ? 'Steer to take control     ·     E   Disengage autopilot'
         : p.launching
           ? 'Turning for departure…'
           : p.docked
             ? 'W   Take off     ·     Esc   Controls'
-            : p.canTour
-              ? 'W   Fly     ·     E   Autopilot     ·     T   Scenic flight     ·     Esc   Controls'
-              : 'W   Fly     ·     E   Autopilot     ·     Esc   Controls';
+            : p.cleared
+              ? 'W   Fly     ·     Esc   Controls'
+              : p.canTour
+                ? 'W   Fly     ·     E   Autopilot     ·     T   Scenic flight     ·     Esc   Controls'
+                : 'W   Fly     ·     E   Autopilot     ·     Esc   Controls';
       shadow();
       label(hint, width / 2, height - 34, 18);
       shadow(false);
@@ -480,7 +948,17 @@ export function instruments(
   }
   return {
     resize,
+    enter: movement.enter,
+    press: movement.press,
     draw,
+    notify,
+    step,
+    reset,
+    hover(index: number) {
+      if (hoverIndex === index) return false;
+      hoverIndex = index;
+      return true;
+    },
     action(x: number, y: number) {
       const u = (x * width) / innerWidth,
         v = (y * height) / innerHeight;

@@ -8,7 +8,7 @@ import {
   Vector2,
   Vector3,
 } from 'three/webgpu';
-import { bronze, type District, type Foundry, gild, iron, tau, yellow } from './foundry';
+import { bronze, type District, type Foundry, gild, tau, yellow } from './foundry';
 
 // Turn the copper and fold a raised seam over every second joint. Both pieces
 // follow the same slightly uneven meridians, including the return at the eave.
@@ -275,8 +275,8 @@ function acorn() {
   ]);
 }
 
-function flue() {
-  return spun(32, 8, [
+function flue(sides = 32) {
+  return spun(sides, 8, [
     [0, 0, 0x31272e],
     [0.898, 0.01, 0x382b2f],
     [0.932, 0.044, 0x83573b],
@@ -377,6 +377,7 @@ export function roofMoulds() {
     acorn: acorn(),
     windVane: windVane(),
     flue: flue(),
+    millFlue: flue(16),
     flueStay: flueStay(),
   };
 }
@@ -465,28 +466,11 @@ function chimney(
   hero: boolean,
 ) {
   const { add } = site;
-  if (!hero) {
-    add('stack', 0x3e3739, x, y, z, 0.814 * r, h, 0.814 * r, 'brick');
-    for (let i = 0; i < 3; i++) {
-      const radius = r * (i === 0 ? 0.771 : 0.612);
-      add(
-        'rod',
-        i === 2 ? bronze : iron,
-        x,
-        y + h * (0.14 + 0.388 * i),
-        z,
-        radius,
-        0.134 * r,
-        radius,
-        'metal',
-      );
-    }
-    return;
-  }
-  add('flue', 0xfff9f8, x, y, z, r, h, r, 'metal');
-  for (let i = 0; i < 8; i++) {
+  add(hero ? 'flue' : 'millFlue', 0xfff9f8, x, y, z, r, h, r, 'metal');
+  for (let i = 0; i < 8; i += hero ? 1 : 2) {
     const a = (i * tau) / 8;
     add('flueStay', 0xfffaf4, x, y, z, r, h, r, 'metal', 0, a);
+    if (!hero) continue;
     for (const [t, radius] of [
       [0.186, 0.797],
       [0.538, 0.635],
@@ -520,6 +504,7 @@ export function crownRoof(
   detail: boolean,
   hero: boolean,
   patina: number,
+  street?: District,
 ) {
   const { rand, solid, smoke } = factory;
   const { add } = site;
@@ -535,21 +520,10 @@ export function crownRoof(
     const lean = 0.028 * Math.sin(x);
     const peak = x - Math.sin(lean) * crown;
     const cap = top + Math.cos(lean) * crown;
-    if (hero) {
-      add(dome ? 'observatory' : 'steeple', patina, x, top, z, width, crown, width, 'tile', lean);
-      add(
-        dome ? 'domeSeams' : 'spireSeams',
-        0xad774d,
-        x,
-        top,
-        z,
-        width,
-        crown,
-        width,
-        'metal',
-        lean,
-      );
-      dormers(site, x, top, z, r, crown, dome);
+    add(dome ? 'observatory' : 'steeple', patina, x, top, z, width, crown, width, 'tile', lean);
+    add(dome ? 'domeSeams' : 'spireSeams', 0xad774d, x, top, z, width, crown, width, 'metal', lean);
+    if (hero || (street && Math.sin(x + z) > 0.27)) {
+      dormers(hero ? site : (street ?? site), x, top, z, r, crown, dome);
       if (!dome) {
         add(
           'drum',
@@ -564,30 +538,14 @@ export function crownRoof(
           lean,
         );
       }
-    } else {
-      add(
-        dome ? 'cupola' : 'spire',
-        patina,
-        x,
-        top,
-        z,
-        width,
-        crown,
-        width,
-        'tile',
-        lean,
-        Math.cos(x),
-      );
     }
     if (hero && dome) {
       lantern(site, peak, cap, z, r, patina);
-    } else if (hero) {
-      add('acorn', 0xfff9f3, peak, cap, z, r, r, r, 'metal');
     } else {
-      const cup = (dome ? 0.296 : 0.127) * r;
-      add('rod', bronze, peak, cap, z, cup, 0.115 * r, cup, 'metal');
-      add('cone', bronze, peak, cap + 0.19 * r, z, cup, 0.405 * r, cup, 'metal');
-      add('crag', gild, peak, cap + 0.417 * r, z, 0.062 * r, 0.122 * r, 0.062 * r, 'metal');
+      if (dome)
+        add('cap', bronze, peak, cap - 0.034 * r, z, 0.297 * r, 0.12 * r, 0.297 * r, 'metal');
+      const width = (dome ? 1.64 : 1) * r;
+      add('acorn', 0xfff9f3, peak, cap, z, width, r, width, 'metal');
     }
   }
   solid(x, top + crown * 0.47, z, r * 1.14, crown, r * 1.14);

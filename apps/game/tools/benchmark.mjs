@@ -1,3 +1,4 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import { chromiumArgs } from './browser-args.mjs';
@@ -5,6 +6,7 @@ import { chromiumArgs } from './browser-args.mjs';
 const route = process.argv.includes('--route');
 const webgl = process.argv.includes('--webgl');
 const flight = process.argv.includes('--flight');
+const profile = process.argv.includes('--profile');
 if (route && flight) throw Error('Choose either --route or --flight');
 const server = await createServer({
   logLevel: 'error',
@@ -21,13 +23,21 @@ try {
   });
   const cdp = await browser.newBrowserCDPSession();
   const info = await cdp.send('SystemInfo.getInfo');
+  console.log(`Chromium ${browser.version()}`);
   console.log(info.gpu.devices.map((d) => d.deviceString));
+  // Keep the sampler out of ordinary FPS measurements. Load the output in
+  // DevTools' Performance panel to inspect call stacks during play.
+  const sampler = profile ? await page.context().newCDPSession(page) : null;
+  if (sampler) {
+    mkdirSync('out/profiles', { recursive: true });
+    await sampler.send('Profiler.enable');
+  }
   for (const [width, height, quality] of [
     [1920, 1080, 2],
     [2560, 1440, 3],
   ]) {
     await page.setViewportSize({ width, height });
-    await page.addInitScript((q) => {
+    const preset = await page.addInitScript((q) => {
       localStorage.setItem(
         'somewhere-in-the-clouds:settings',
         JSON.stringify({ v: 1, data: { quality: q } }),
@@ -37,6 +47,7 @@ try {
       `${server.resolvedUrls.local[0]}?autopilot=1${route ? '&capture=1&tour=1' : ''}${webgl ? '&webgl=1' : ''}`,
     );
     await page.waitForFunction(() => window.__game?.ready);
+    if (sampler) await sampler.send('Profiler.start');
     const shots = route
       ? [
           ['early flight', 7],
@@ -103,12 +114,17 @@ try {
           if (!count) throw Error('Missing frame intervals');
           intervals.sort((a, b) => a - b);
           const ms = (x) => Math.round(x * 100) / 100;
-          const adapter = await navigator.gpu?.requestAdapter();
+          const canvas = document.querySelector('#game');
+          const adapter = game.backend === 'webgpu' ? await navigator.gpu?.requestAdapter() : null;
+          const gl = game.backend === 'webgl2' ? canvas.getContext('webgl2') : null;
+          const debug = gl?.getExtension('WEBGL_debug_renderer_info');
           return {
             backend: game.backend,
             architecture: adapter?.info.architecture,
             vendor: adapter?.info.vendor,
-            buffer: document.querySelector('#game').width,
+            webglRenderer: debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : undefined,
+            buffer: canvas.width,
+            bufferHeight: canvas.height,
             startup: startTime === null ? ms(startup) : undefined,
             frames: count,
             elapsed: ms(last - start),
@@ -132,6 +148,15 @@ try {
       if (webgl && summary.backend !== 'webgl2') throw Error('Expected the WebGL2 backend');
       if (flight && summary.arrival?.health !== 1) throw Error('The direct flight took damage');
     }
+    if (sampler) {
+      const { profile } = await sampler.send('Profiler.stop');
+      const backend = await page.evaluate(() => window.__game.backend);
+      const run = route ? 'route' : flight ? 'flight' : 'departure';
+      const path = `out/profiles/${backend}-${height}p-${run}.cpuprofile`;
+      writeFileSync(path, JSON.stringify(profile));
+      console.log(`CPU profile saved to ${path}`);
+    }
+    await preset.dispose();
   }
   if (errors.length) {
     console.warn(errors);

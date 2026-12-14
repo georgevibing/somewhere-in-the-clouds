@@ -92,3 +92,29 @@ test('the scenic flight crosses cloud and arrives undamaged', async ({ page }) =
   expect(arrival.done).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('a fatal strike waits for a decision, then restores a safe flight', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('./?warp=act1.approach&capture=1');
+  await waitReady(page);
+  const advance = (t: number) => page.evaluate((time) => window.__game?.advanceTo?.(time), t);
+  await page.keyboard.down('w');
+  await advance(4);
+  await page.keyboard.down('Space');
+  await advance(9);
+  await page.keyboard.up('Space');
+  await page.keyboard.up('w');
+  expect((await waitReady(page)).beat).toBe('CRASHED');
+  await expect(page.locator('#loss')).toBeHidden();
+  await advance(11);
+  await expect(page.locator('#retry')).toBeFocused();
+  expect((await waitReady(page)).health).toBe(0);
+  await page.keyboard.press('Enter');
+  await advance(11.25);
+  expect((await waitReady(page)).health).toBe(1);
+  await expect(page.locator('#loss')).toBeHidden();
+  await page.keyboard.press('w');
+  await advance(11.55);
+  expect((await waitReady(page)).speed).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});

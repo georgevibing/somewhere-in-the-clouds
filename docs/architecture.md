@@ -6,11 +6,15 @@
 
 Paths here are relative to `apps/game/src/`.
 
+During [startup](adr/0006-startup.md), the renderer initializes while the dock model loads. A temporary worker prepares the seeded cloud volumes and airship textures alongside scene construction. The main thread can run the same generators on hosts that block workers. The browser paints the title before building the city and finishes decoding all artwork before enabling flight.
+
 1. `boot/main.ts` parses the URL, resolves a registered section, loads settings, connects devices and creates the scene, renderer, audio, HUD and director.
 2. `features/sections/scenes.ts` composes the city, moving aircraft, courier, smoke emitters, camera and lights. Both starts inhabit this same basin.
 3. `core/loop.ts` steps at 60 Hz. At each step the input state updates, traffic moves its collision spheres, cloud cover feeds the pilot, the flight model advances and the director evaluates the new position. Simulation time comes from the step count.
 4. The render callback interpolates the courier's position between physics samples, animates scenery, updates the camera and renders the scene. The audio graph and instruments read the current flight state.
 5. The director emits typed `section.started` and `section.beat` events. The route log records transitions. A docking event outside capture mode records completion locally.
+
+The [flight presentation decision](adr/0005-flight-presentation.md) separates startup and the loss screen from the simulation. The progress bar and number report weighted milestones for image and font decoding, ironwork, scene construction, rendering and presentation. The title holds the simulation at zero. Choosing Start Flight, Scenic Flight or a flight shortcut starts it. Development warps, captures, autopilot, timed runs and fixed frame rates skip the menu.
 
 Core has no DOM, engine or feature dependency. Browser access lives in platform adapters. Features expose state and builder functions. Assemble world objects in the scene builder and connect services in boot. Keep production functionality independent of `dev/`.
 
@@ -27,21 +31,29 @@ The world uses metres, seconds and radians. X points east, Y up and Z south. Hea
 | `features/traffic/` | Closed flight paths, moving collision spheres and liner stack positions |
 | `features/aircraft/` | Local courier geometry, finishes and moving assemblies |
 | `features/world/steam.ts` | Instanced exhaust and steam near the courier and distant stacks |
+| `features/world/flight-effects.ts` | Impact debris, repair and mooring effects, wing trails and boost |
 | `features/sections/director.ts` | Mission beats, including docking and exploration |
 
 Static obstacles use expanded axis-aligned boxes. Traffic supplies spheres at the current simulation time. The pilot substeps long displacements, checks the proxies and deflects on impact. The camera checks the line back from the aircraft against static boxes. These are approximations. Recheck narrow passages and wing clearance after any geometry change. Flight assistance steers toward the target and slows on approach. Its scripted route tests do not establish obstacle avoidance from arbitrary starting points.
 
+The nose, fuselage, tail and banked wings sample the surfaces separately. Contact normal and closing speed drive recoil and damage. A contact ID lets the camera, effects, instruments and audio respond to the same event. The chase camera drops beneath the liner and pitches down for slow approaches high above the ring. A fatal hit has 1.15 seconds to play before the loss screen holds the flight. Retry rechecks clearance at the last safe pose and falls back to the section start or berth if traffic has moved in.
+
+The player's pressure pulse synchronizes a damaged drive's flicker, side vent and missed piston strokes below 70% hull. A repair restores up to 45% of full health and recharges over 12 seconds. It also works while moored. The lower clouds lift a diving courier. Deck and island surfaces can take a physical hit. The shallow scuffs and timber fragments are specific to the wooden landing platform.
+
 ## Rendering
 
 `render/renderer.ts` initializes WebGPURenderer and reports the active backend. A scene pass provides color and view depth. `render/atmosphere.ts` combines authored cloud banks, seeded 3D noise, light attenuation and view depth. The simulation samples the coarse cloud envelopes. The visual erosion field adds smaller detail. The TSL pipeline also applies bloom and a vignette. The renderer handles ACES filmic tone mapping and output color conversion.
+
+The weather texture stores density and distance to occupied cells. The cloud march skips groups of four full steps only when the entire sampled interval lies in clear air above the lower deck. The [particle pass](adr/0004-particle-pass.md) draws steam and spray with the same camera and reads depth from the basin. Foundry batches retain their original instance order. Small bounding boxes let the main and shadow cameras reject empty gaps within a district.
 
 During startup the first rendered frame stays under the loading screen while the graphics backend finishes initialization. The first animation callback starts the real-time clock. A directional shadow follows the player. The distant sun and cloud illumination are artistic approximations. Compare scene exposure, silhouette and smoke at a consistent field of view, time, backend and quality level. Quality settings change render scale, cloud sampling and the resolution and sample count for screen-space lighting. WebGPU reconstructs normals from depth for local indirect light and ambient occlusion. Both backends use the same prefiltered HDR panorama for material reflections. Graphics device loss pauses the game and shows a reload instruction.
 
 ## UI, sound and persistence
 
 - `core/input.ts` maps keyboard codes and standard gamepad inputs to actions. `platform/browser-devices.ts` supplies device state. `platform/controls.ts` handles pointer steering, UI actions and pause.
-- `features/hud/instruments.ts` draws a separate 2D canvas using the aircraft state, the dock and the obstacle layout. The HUD portrait is a locally rendered still of the actual 3D pilot. Preserve readable spacing and matching hit areas after scaling or resizing.
-- `platform/audio.ts` creates Web Audio on user input, mixes engine load, wind, cloud, impact, repair and spatial sources, and schedules notes from simulation time. Pause fades the flight mix.
+- `features/hud/instruments.ts` draws a separate 2D canvas using the aircraft state, the dock and the obstacle layout. The portrait uses a local render of the pilot and a matching illustrated flinch. Preserve readable spacing and matching hit areas after scaling or resizing.
+- `platform/audio.ts` creates Web Audio on user input. `audio-voices.ts` builds the synth voices and `audio-cues.ts` scores interface and flight events. The engine ducks beneath passing traffic, damage and repairs. Pause fades the flight mix while the loss bell can finish ringing.
+- `features/hud/motion.ts` times the individual gauges and buttons in simulation ticks. The platform layer handles menu springs on the presentation clock, including while paused. Reduce motion removes the spring travel while preserving the active highlight. See [interaction timing and capture steps](sections/flight-feedback.md).
 - `core/settings.ts` defines defaults. Versioned JSON slots use the `somewhere-in-the-clouds:` storage prefix and a memory fallback. Capture mode starts from default preferences. Persistent route completion and resuming a precise in-flight pose are separate concerns.
 
 ## Launch options

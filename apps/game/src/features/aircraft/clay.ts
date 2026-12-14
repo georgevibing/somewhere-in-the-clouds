@@ -29,6 +29,7 @@ export function clayMaps() {
   const polish = new Float32Array(area);
   const pigment = new Uint8ClampedArray(area * 4);
   const sculpt = new Uint8ClampedArray(area * 4);
+  const canvas = new Uint8ClampedArray(area * 4);
   const weave = new Uint8ClampedArray(area * 4);
   const lattice = Float32Array.from({ length: area }, rand);
   function layer(x: number, y: number, scale: number) {
@@ -105,12 +106,38 @@ export function clayMaps() {
       sculpt[p] = height + tooth;
       sculpt[p + 1] = 215 + 35 * grit + 19 * fleck - 22 * ridges - burnish;
       sculpt[p + 3] = 255;
-      const thread = Math.sin((u * tau) / 6.4) + Math.sin((v * tau) / 8);
-      weave[p] = height * 0.85 + 16 * thread + 0.45 * tooth;
+      // The cloth has its own dye. Let the warp and weft trade places at
+      // each crossing while retaining a hint of the sculptor’s thumbprints.
+      const warp = u / 6.4,
+        weft = v / 8;
+      const crossing = 0.61 * Math.cos((warp + weft) * Math.PI);
+      const thread = (1 + crossing) * Math.cos(warp * tau) + (1 - crossing) * Math.cos(weft * tau);
+      const linen =
+        211 +
+        42 * clay +
+        32 * ridges +
+        23 * grit +
+        21 * fleck +
+        9 * thread +
+        0.27 * cut +
+        0.51 * tooth;
+      canvas[p] = linen + 11 * clay;
+      canvas[p + 1] = linen - 3;
+      canvas[p + 2] = linen - 7 - 17 * clay;
+      canvas[p + 3] = 255;
+      weave[p] =
+        128 +
+        32 * clay +
+        25 * ridges +
+        21 * grit +
+        14 * fleck +
+        0.19 * cut +
+        17 * thread +
+        0.35 * tooth;
       weave[p + 1] = 235 + 16 * grit - 9 * thread;
       weave[p + 3] = 255;
     }
-  return { colour: tile(pigment), relief: tile(sculpt), cloth: tile(weave) };
+  return { colour: tile(pigment), relief: tile(sculpt), cloth: tile(weave), canvas: tile(canvas) };
 }
 
 /** Hot amber pockets gather in the centre of each aperture, falling towards a

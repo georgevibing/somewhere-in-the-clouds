@@ -4,6 +4,7 @@ import { cockpit } from './cockpit';
 import { wings } from './wings';
 import {
   brass,
+  bronze,
   cream,
   finishes,
   iron,
@@ -16,8 +17,46 @@ import {
 } from './workshop';
 
 function propeller(frame: Workshop) {
-  frame.rod([0, 0, -2.88], [0, 0, -3.074], 0.446, iron, 'metal', 0.279, 28);
-  frame.hoop([0, 0, -3.02], 0.314, 0.038, oldGold);
+  // A fixed cast bell carries the propeller bearing. The radial flutes
+  // taper into it, safely behind the spinning cuffs.
+  frame.turn(
+    [0, 0, -2.88],
+    [0, 0, -1],
+    [
+      [-0.055, 0.524, 0.53],
+      [0.035, 0.533, 0.92],
+      [0.073, 0.506, 1.33],
+      [0.086, 0.472, 0.77],
+      [0.081, 0.426, 0.47],
+      [0.113, 0.358, 0.62],
+      [0.17, 0.32],
+      [0.2, 0.262, 0.79],
+      [0.23, 0.214, 0.74],
+      [0.23, 0],
+    ],
+    iron,
+    36,
+  );
+  frame.hoop([0, 0, -2.964], 0.47, 0.012, bronze);
+  frame.hoop([0, 0, -3.04], 0.319, 0.031, oldGold);
+  for (let i = 0; i < 16; i++) {
+    frame.patch(
+      5,
+      5,
+      (u, v) => {
+        const a = (TAU * i) / 16 + 0.144 * u + 0.088 * v;
+        const r = 0.483 - 0.161 * v;
+        return [
+          r * Math.cos(a),
+          r * Math.sin(a),
+          -2.955 - 0.061 * v * v - 0.031 * Math.sin(Math.PI * u),
+        ];
+      },
+      i % 4 === 0 ? bronze : iron,
+      'metal',
+      (u) => 0.48 + 0.87 * Math.sin(u * Math.PI),
+    );
+  }
   const prop = frame.fork();
   prop.ball([0, 0, -0.045], [0.226, 0.226, 0.312], oldGold, 'metal', [0, 0, 0], 24);
   prop.hoop([0, 0, 0.026], 0.217, 0.03, brass);
@@ -108,10 +147,13 @@ export function createAircraft() {
     throttle: number,
     bank: number,
     pitch: number,
-    boost: boolean,
+    boost: number,
     revolution: number,
+    recoil: number,
+    spent: number,
+    heat: number,
   ) {
-    const power = Math.min(Math.max(throttle, 0), 1) + (boost ? 0.51 : 0);
+    const power = Math.min(Math.max(throttle, 0), 1) + boost * 0.51;
 
     rotor.rotation.z = revolution;
     for (const gear of gears) gear.rotation.x = revolution * 0.086;
@@ -120,16 +162,20 @@ export function createAircraft() {
       flap.rotateX(-0.27 * bank * Math.sign(flap.position.x) - 0.27 * pitch);
     }
     head.rotation.set(
-      0.046 * Math.sin(time * 2.7) + 0.19 * pitch,
+      0.046 * Math.sin(time * 2.7) + 0.19 * pitch - boost * 0.16 - recoil * 0.41 - spent * 0.26,
       -0.18 * Math.cos(time * 1.22) + bank * 0.42 - 0.08,
       -bank * 0.19,
     );
     scarf.rotation.set(
-      0.034 + 0.077 * Math.sin(time * 10) + 0.039 * Math.sin(time * 13),
+      0.034 +
+        (0.077 + boost * 0.05) * Math.sin(time * 10) +
+        0.039 * Math.sin(time * 13) +
+        recoil * 0.29,
       0.082 * Math.cos(time * 7) + bank * 0.08,
       0.084 * Math.sin(time * 12),
     );
-    materials.light.emissiveIntensity = 3.1 + power * 2.77 + Math.sin(time * 26) * 0.46;
+    materials.light.emissiveIntensity =
+      (3.1 + power * 2.77 + Math.sin(time * 26) * 0.46) * (1 - spent * 0.95) * heat;
   }
   return { root, update };
 }

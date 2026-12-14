@@ -121,7 +121,8 @@ function meadow(
 ) {
   const { x, z, r, ground } = isle;
   const rand = randomStream(379 * x + z * 1319);
-  const grass = sprigs();
+  // Twelve vertices per tuft. Scatter scales with area, rim growth with radius.
+  const grass = sprigs(12 * (r * r + 20 * r));
   const deep = new Color(0x2d553f),
     straw = new Color(0xb9c559),
     cream = new Color(0xffedbf);

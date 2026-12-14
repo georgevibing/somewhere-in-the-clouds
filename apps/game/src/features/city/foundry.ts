@@ -1,5 +1,6 @@
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {
+  Box3,
   BoxGeometry,
   Color,
   CylinderGeometry,
@@ -9,7 +10,7 @@ import {
   InstancedMesh,
   LinearFilter,
   LinearMipMapLinearFilter,
-  type Matrix4,
+  Matrix4,
   MeshBasicNodeMaterial,
   MeshStandardNodeMaterial,
   Object3D,
@@ -37,6 +38,40 @@ export type Point = [number, number, number];
 type Coat = 'glow' | 'glass' | 'paint' | 'metal' | 'rock' | 'brick' | 'tile' | 'timber';
 type Shape = keyof ReturnType<typeof moulds>;
 type Batch = { shape: Shape; coat: Coat; instances: { tint: Color; matrix: Matrix4 }[] };
+
+// A single batch can cover several islands. Its sphere intersects the courier's
+// small shadow camera even over empty sky. Test clusters without breaking the
+// draw into more calls or changing instance order (notably for lit windows).
+function boundCastings(mesh: InstancedMesh) {
+  const { geometry } = mesh;
+  if (!geometry.boundingBox) geometry.computeBoundingBox();
+  const mould = geometry.boundingBox;
+  if (!mould) return;
+  const cells = new Map<string, Box3>();
+  const matrix = new Matrix4();
+  const box = new Box3();
+  for (let i = 0; i < mesh.count; i++) {
+    mesh.getMatrixAt(i, matrix);
+    box.copy(mould).applyMatrix4(matrix);
+    const key = `${Math.floor(matrix.elements[12] / 64)},${Math.floor(matrix.elements[14] / 64)}`;
+    const cell = cells.get(key);
+    if (cell) cell.union(box);
+    else cells.set(key, box.clone());
+  }
+  const bounds = Array.from(cells.values(), (cell) => cell.expandByScalar(0.01));
+  matrix.identity();
+  mesh.intersectsFrustum = (frustum) => {
+    if (!frustum.intersectsObject(mesh)) return false;
+    // Most districts are stamped in world coordinates. Moving machinery and
+    // the rotated quay still inherit their parent transforms on every pass.
+    const world = mesh.matrixWorld;
+    const fixed = world.equals(matrix);
+    for (const cell of bounds) {
+      if (frustum.intersectsBox(fixed ? cell : box.copy(cell).applyMatrix4(world))) return true;
+    }
+    return false;
+  };
+}
 
 export function randomStream(seed: number) {
   return () => {
@@ -261,6 +296,8 @@ export function foundry(ironwork?: Ironwork) {
             glazingData.setXYZW(index, r, g, b, seed);
           } else mesh.setColorAt(index, entry.tint);
         }
+        mesh.matrixAutoUpdate = false;
+        boundCastings(mesh);
         group.add(mesh);
       }
       batches.clear();

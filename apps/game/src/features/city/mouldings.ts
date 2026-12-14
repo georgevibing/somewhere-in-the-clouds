@@ -199,6 +199,63 @@ export function mouldings(arch: Shape) {
   return {
     surround,
     rebate,
+    // The short colonnades have a flared shoe and a neck below the
+    // impost. Cast both details into a single small shared profile.
+    pier: turned(
+      [
+        [0, 0.121, 0x382a2a],
+        [0.051, 0.128, 0x9c5e3d],
+        [0.066, 0.103, 0xe9a15b],
+        [0.105, 0.085, 0x604343],
+        [0.216, 0.073, 0x523735],
+        [0.775, 0.058, 0x815635],
+        [0.852, 0.077, 0x56362b],
+        [0.881, 0.091, 0xf3b670],
+        [0.91, 0.087, 0x76412a],
+        [0.946, 0.124, 0x553334],
+        [1, 0.134, 0xb67242],
+      ],
+      8,
+    ),
+    stringCourse: turned(
+      [
+        [-0.074, 0.91, 0x36252b],
+        [-0.067, 1.036, 0x412d32],
+        [-0.036, 1.055, 0x945937],
+        [0.004, 1.077, 0x412e30],
+        [0.026, 1.118, 0xf1a262],
+        [0.066, 1.105, 0xaa6242],
+        [0.067, 0.91, 0x412e30],
+      ],
+      16,
+    ),
+    // A round iron vent sits over a separate, recessed backing. Beads
+    // and studs at the crown share the worn edges of the window hoods.
+    ventRing: turned(
+      [
+        [-0.118, 1, 0x35262e],
+        [-0.008, 1, 0xb07345],
+        [0.031, 0.923, 0xf1b678],
+        [0.046, 0.84, 0x77412c],
+        [0.053, 0.76, 0xc88649],
+        [0.008, 0.62, 0x462e29],
+        [-0.04, 0.61, 0x222029],
+        [-0.043, 0, 0x2a252e],
+      ],
+      16,
+    ).rotateX(Math.PI / 2),
+    shopBlind: shopBlind(),
+    promenadeRail: promenadeRail(),
+    // The chamfered stile and inset field are one low-cost leaf.
+    serviceDoor: profile([...foot].reverse(), [
+      [0.996, 0.996, -0.5, 0.36],
+      [1, 1, 0.02, 0.89],
+      [0.92, 0.97, 0.18, 1.58],
+      [0.84, 0.95, 0.18, 1.38],
+      [0.72, 0.89, 0.09, 0.42],
+      [0.6, 0.8, 0.14, 0.96],
+      [0, 0, 0.15, 0.88],
+    ]),
     eaves,
     cornice,
     sill,
@@ -210,4 +267,87 @@ export function mouldings(arch: Shape) {
     sash: sash(),
     elbow: new TorusGeometry(0.13, 0.065, 10, 9, Math.PI / 2),
   };
+}
+
+// The shorter shop blinds share a striped scallop and a rolled outer edge.
+// Bake the stripes into the cloth to keep a whole street in one draw.
+function shopBlind() {
+  const mesh = casting();
+  for (let i = 0; i < 7; i++) {
+    const c = i % 2 ? 0xfada99 : 0x9b3730;
+    for (const dir of [-1, 1])
+      mesh.grid(4, 4, (u, v) => {
+        const x = dir === 1 ? u : 1 - u;
+        return [
+          (x + i - 3.5) * 0.109,
+          0.075 * Math.sin(((x + i) * Math.PI) / 7) -
+            0.115 * v +
+            0.013 * dir +
+            0.011 * Math.sin(Math.PI * x),
+          v * 0.39,
+          c,
+          dir === 1 ? 1 : 0.53,
+        ];
+      });
+    mesh.grid(5, 3, (u, v) => [
+      (u + i - 3.5) * 0.109,
+      0.075 * Math.sin(((u + i) * Math.PI) / 7) -
+        0.101 -
+        (1 - v) * (0.083 + Math.sin(Math.PI * u) * 0.043),
+      0.39 + 0.016 * Math.sin(v * Math.PI),
+      v === 0 ? 0xffbe6e : c,
+    ]);
+  }
+  return mesh.finish();
+}
+
+// A shallow bow with a rolled skirt. The curved handrail, lower rail and
+// turned posts share a centre line, including both returns to the wall.
+function promenadeRail() {
+  const mesh = casting();
+  const bronze = 0xa46943,
+    ebony = 0x392c32,
+    brass = 0xf5b660;
+  const bow = (u: number) => (u - 0.5) * Math.PI;
+  const profile = [
+    [0, -0.356, ebony],
+    [0.84, -0.356, ebony],
+    [0.94, -0.327, bronze],
+    [0.96, -0.286, ebony],
+    [1, -0.278, brass],
+    [1, -0.259, bronze],
+    [0.94, -0.248, bronze],
+    [0, -0.248, 0x64504a],
+  ] as const;
+  mesh.grid(14, profile.length - 1, (u, _v, j) => {
+    const [r, h, c] = profile[j] ?? profile[0];
+    const a = bow(u);
+    return [0.264 * r * Math.sin(a), h, 0.38 * r * Math.cos(a), c];
+  });
+  for (const height of [-0.193, -0.038]) {
+    mesh.grid(14, 6, (u, v) => {
+      const a = bow(u),
+        t = v * Math.PI * 2;
+      const w = Math.cos(t) * 0.014;
+      return [
+        (0.235 + w) * Math.sin(a),
+        height + Math.sin(t) * 0.016,
+        (0.354 + w) * Math.cos(a),
+        height < -0.1 ? ebony : brass,
+      ];
+    });
+  }
+  for (let i = 0; i < 11; i++) {
+    const a = bow((i + 1) / 12);
+    mesh.grid(6, 5, (u, v, j) => {
+      const r = j === 1 || j === 4 ? 0.022 : 0.011;
+      return [
+        0.235 * Math.sin(a) + r * Math.sin(u * Math.PI * 2),
+        -0.257 + 0.222 * v,
+        0.354 * Math.cos(a) + r * Math.cos(u * Math.PI * 2),
+        j === 1 || j === 4 ? brass : ebony,
+      ];
+    });
+  }
+  return mesh.finish();
 }

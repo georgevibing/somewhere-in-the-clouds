@@ -1,6 +1,7 @@
 import { CatmullRomCurve3, Group, Vector3 } from 'three/webgpu';
 import type { Point } from './assembly';
 import { paintworks } from './finishes';
+import type { LinenPixels } from './hull-textures';
 import { freighter, liner, STACKS } from './liner';
 import { balloon } from './parcel-lift';
 import { gyro, scout } from './small-craft';
@@ -36,6 +37,20 @@ const LINER: Volume[] = [
   [25, -19, 0, 6],
   [30, 15, 11, 4],
   [43, 11, 9, 4],
+  // The starboard flues and service platform hang well outside the hull.
+  // Cover their lower elbows so a wing catches before it enters the pipes.
+  [12, -20, 17.4, 2.45],
+  [17, -20, 17.4, 2.45],
+  [22, -20, 17.4, 2.45],
+  [30, -18.4, 17.93, 3.64],
+  [37, -20, 16, 1.65],
+  [43, -18.4, 14.57, 3.6],
+  [30, -10, 17.93, 3.4],
+  [43, -10, 14.57, 3.4],
+  [13, -12, 19.35, 2.2],
+  [19, -12, 18.73, 2.2],
+  [16, -23, 11, 1.4],
+  [21.5, -23, 11, 1.4],
 ];
 const FREIGHT: Volume[] = [
   [-33, 0, 0, 7.9],
@@ -47,8 +62,8 @@ const FREIGHT: Volume[] = [
 ];
 
 /** Spatially separated approach lanes with deterministic, distance-parametrized traffic. */
-export function createTraffic() {
-  const paint = paintworks();
+export function createTraffic(cloth?: LinenPixels) {
+  const paint = paintworks(cloth);
   const root = new Group();
   root.name = 'Shipping lanes';
   const movers: ((time: number, animation: number) => void)[] = [];
@@ -192,8 +207,9 @@ export function createTraffic() {
     tender,
     3.12,
     [
-      [24, 1.21, -69],
-      [2, 1, -58],
+      // Keep the crossing just above the straight launch corridor.
+      [24, 4.7, -69],
+      [2, 4.1, -58],
       [-39, 4, -111],
       [0, 9, -151],
       [37, 8, -119],
@@ -279,5 +295,5 @@ export function createTraffic() {
     for (const move of movers) move(time, animation);
   }
   update(0);
-  return { root, update, smoke, bodies, liner: express };
+  return { root, update, smoke, bodies, tender, liner: express };
 }

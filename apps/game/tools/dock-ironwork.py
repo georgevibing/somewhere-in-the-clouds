@@ -1,3 +1,8 @@
+# SPDX-FileCopyrightText: 2026 georgevibing and contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+# See licenses/GPL-3.0-or-later.txt for the script's license.
+# The exported dock-ironwork.glb uses the project's MIT license.
+
 """Blender 5.1. Run in background with --factory-startup --python this-file.
 Coordinates below are in metres, with Y up, Z facing the street. The pivot of
 each casting is on the wall side. Keep the patterns separate for instancing.

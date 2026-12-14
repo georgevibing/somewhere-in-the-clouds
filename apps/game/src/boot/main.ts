@@ -17,8 +17,9 @@ import { BrowserDevices } from '../platform/browser-devices';
 import { browserStore } from '../platform/browser-store';
 import { byId, controls } from '../platform/controls';
 import { runRealtime } from '../platform/frame-driver';
+import { loading, prepareTextures } from '../platform/loading';
 import { cloudCover } from '../render/atmosphere';
-import { createGfx } from '../render/renderer';
+import { createGfx, initRenderer } from '../render/renderer';
 import type { GameHook } from './game-hook';
 
 async function boot() {
@@ -34,32 +35,79 @@ async function boot() {
   const store = browserStore('somewhere-in-the-clouds:');
   const preferences = new JsonSlot(store, 'settings', DEFAULT_SETTINGS);
   const settings = launch.capture ? { ...DEFAULT_SETTINGS } : preferences.load();
+  if (!launch.capture && matchMedia('(prefers-reduced-motion: reduce)').matches)
+    settings.reduced = true;
   const save = new JsonSlot(store, 'save', EMPTY_SAVE);
   const events = new EventBus<GameEvents>();
-  const devices = new BrowserDevices(window, boundKeys(DEFAULT_BINDINGS));
-  const input = new Input(devices);
   const route = new RouteLog(launch.route);
   const canvas = document.querySelector<HTMLCanvasElement>('#game');
   if (!canvas) throw new Error('Missing canvas');
   const portrait = new Image();
   portrait.src = 'instruments/aviator.png';
-  const world = buildScene(settings, await loadIronwork());
+  const flinch = new Image();
+  flinch.src = 'assets/dispatch/hurt.webp';
+  document.body.classList.toggle('reduced', settings.reduced);
+  const stage = loading();
+  const textures = prepareTextures();
+  // Keep the hidden illustration off the entry module's download path.
+  // Start it now so even an immediate crash has fully decoded artwork.
+  const lossArt = document.querySelector<HTMLImageElement>('#loss img');
+  if (lossArt) lossArt.loading = 'eager';
+  // Paint complete title art before the long synchronous city build. The HUD
+  // and loss artwork can finish decoding while the models are assembled.
+  const basin = async () => {
+    const [castings] = await Promise.all([
+      loadIronwork(),
+      stage(6, 'Unpacking the flight kit…'),
+      ...Array.from(document.querySelectorAll<HTMLImageElement>('#loading img'), (img) =>
+        img.decode(),
+      ),
+      document.fonts.load('650 20px Fraunces'),
+    ]);
+    await stage(32, 'Building Brasswick…');
+    return buildScene(
+      settings,
+      castings,
+      textures.then((pixels) => pixels.linen),
+    );
+  };
+  const [device, world, pixels] = await Promise.all([
+    initRenderer(canvas, launch.webgl),
+    basin(),
+    textures,
+    lossArt?.decode(),
+    portrait.decode(),
+    flinch.decode(),
+  ]);
   const { scene, camera, player, traffic } = world;
-  const gfx = await createGfx(
-    canvas,
-    launch.webgl,
+  await stage(56, 'Lighting the harbour…');
+  const gfx = createGfx(
+    device,
+    pixels.clouds,
     launch.capture,
     settings,
     scene,
     camera,
+    world.particles,
     world.plume.material,
+    world.waterfall.drift.material,
+    world.burst.haze.material,
   );
   const audio = new AudioService();
   audio.liner = traffic.liner.position;
-  await portrait.decode();
-  const hud = instruments(byId('hud') as HTMLCanvasElement, player, settings, portrait);
+  audio.traffic = traffic.root.children;
+  const hud = instruments(
+    byId('hud') as HTMLCanvasElement,
+    player,
+    settings,
+    portrait,
+    flinch,
+    traffic.root.children,
+  );
   window.addEventListener('resize', hud.resize);
   const director = new Director(section, player, route, events);
+  const devices = new BrowserDevices(window, boundKeys(DEFAULT_BINDINGS));
+  const input = new Input(devices);
   const game: GameHook = {
     ready: false,
     done: false,
@@ -79,28 +127,49 @@ async function boot() {
     game.done = true;
   };
   let inspect: Parameters<typeof world.frame>[3];
-  let overlay: ReturnType<typeof controls> = () => {};
+  let pulse: 'accelerate' | 'interact' | 'tour' | undefined;
   const loop = new FixedStepLoop(
     (dt, t) => {
       for (const h of stepHooks) h(t);
       input.update();
-      if (input.justPressed('camera')) world.cycle(t);
+      if (pulse) {
+        input.hold(pulse, false);
+        pulse = undefined;
+      }
+      if (!player.dead && input.justPressed('camera')) {
+        hud.press(2);
+        audio.chime('camera');
+        hud.notify(world.cycle(t));
+      }
+      if (!player.dead && input.justPressed('repair')) hud.press(0);
+      if (!player.dead && input.justPressed('interact')) hud.press(1);
+      if (!player.dead && input.justPressed('repair') && (player.repair || player.health === 1)) {
+        audio.chime('denied');
+        hud.notify(player.repair ? 'Repair kit recharging' : 'Airframe intact');
+      }
+      if (!player.dead && input.justPressed('interact') && player.cleared) {
+        audio.chime('denied');
+        hud.notify('Autopilot off in free flight');
+      }
       if (player.active || player.elapsed > 0) flightClock += dt;
       traffic.update(flightClock, t);
       player.cloud = cloudCover(player.pos);
       player.step(dt, input, flightClock, settings.sensitivity);
       world.step(dt);
-      director.step(t);
+      hud.step(dt);
+      if (!player.dead) director.step(t);
       game.time = t;
       game.x = player.x;
-      game.beat = director.beat;
+      game.beat = player.dead ? 'CRASHED' : director.beat;
       if (launch.quitAfter !== null && t >= launch.quitAfter) quit();
     },
     (alpha) => {
-      world.frame(game.time, alpha, 0, inspect);
-      gfx.render(game.time);
-      audio.update(player, game.time, loop.paused, settings);
-      overlay(camera);
+      if (!ui.title || !game.ready) {
+        world.frame(game.time, alpha, 0, inspect);
+        gfx.render(game.time);
+      }
+      audio.update(player, game.time, loop.paused, settings, ui.title);
+      ui.overlay(camera);
       game.z = player.pos.z;
       game.y = player.pos.y;
       game.speed = player.speed;
@@ -132,7 +201,7 @@ async function boot() {
       quit,
     });
   }
-  overlay = controls(
+  const ui = controls(
     loop,
     player,
     audio,
@@ -144,6 +213,23 @@ async function boot() {
       hud.resize();
     },
     gfx.backend,
+    {
+      launch(action) {
+        pulse = action;
+        input.hold(action, true);
+      },
+      reset(home) {
+        if (pulse) input.hold(pulse, false);
+        pulse = undefined;
+        if (home) {
+          flightClock = 0;
+          traffic.update(0);
+          director.start(registry.startRequest(section.id));
+        } else player.retry();
+        world.reset();
+        hud.reset();
+      },
+    },
   );
   gfx.renderer.onDeviceLost = () => {
     loop.paused = true;
@@ -156,19 +242,25 @@ async function boot() {
     devices.dispose();
     audio.dispose();
     world.disposeCity();
+    world.burst.dispose();
     world.plume.atlas.dispose();
-    world.waterfall.map.dispose();
+    world.waterfall.dispose();
     gfx.dispose();
   });
   // Warm the close LOD and shadow pipelines before the opening shot.
   // This pass changes only render transforms. The simulation stays at zero.
+  await stage(70, 'Warming the boilers…');
   world.frame(0, 1, 0, inspect);
-  world.prepareArrival();
-  gfx.render(0);
+  world.renderArrival(() => gfx.render(0));
   await gfx.presentLoadingFrame();
+  await stage(91, 'Clearing the runway…');
   loop.advanceTo(0);
   await gfx.presentLoadingFrame();
-  byId('loading').hidden = true;
+  const skip =
+    import.meta.env.DEV &&
+    (launch.capture || launch.warp || launch.autopilot || launch.fixedFps || launch.quitAfter);
+  await stage(100, 'Cleared for takeoff');
+  ui.ready(!!skip, camera);
   if (!launch.capture) stop = runRealtime(loop, launch.fixedFps);
   game.ready = true;
 }

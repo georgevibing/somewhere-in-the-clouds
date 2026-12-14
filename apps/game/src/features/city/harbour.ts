@@ -131,8 +131,37 @@ function derrick(factory: Foundry, site: District) {
     [x, y, z, 0.971],
     [...end, 0.411],
   ] as const) {
-    add('disc', iron, px, py, pz, radius, radius, 0.92, 'metal');
-    badge(site, px, py, pz + 0.49, radius * 0.683);
+    // Carry the cheek plate past both the column and the boom collar.
+    const shoulder = px === x ? 0.98 : 0.51;
+    add('disc', iron, px, py, pz, radius * 0.81, radius * 0.81, shoulder * 2, 'metal');
+    for (const sign of [-1, 1]) {
+      const cheek = pz + sign * shoulder;
+      add('disc', iron, px, py, cheek, radius, radius, 0.16, 'metal');
+      add(
+        'ring',
+        bronze,
+        px,
+        py,
+        cheek + 0.082 * sign,
+        radius * 0.963,
+        radius * 0.963,
+        0.48 * radius,
+        'metal',
+      );
+      badge(site, px, py, cheek + sign * 0.17, radius * 0.651);
+      add(
+        'stud',
+        bronze,
+        px,
+        py,
+        cheek + sign * 0.23,
+        radius * 0.221,
+        radius * 0.221,
+        0.26,
+        'metal',
+      );
+      add('stud', gild, px, py, cheek + sign * 0.38, radius * 0.151, radius * 0.151, 0.13, 'metal');
+    }
   }
   const ropes = factory.district('Hoist');
   ropes.bar([0, 0, 0], [0, -3.73, 0], 0.039, iron);
@@ -170,16 +199,21 @@ export function harbour(factory: Foundry) {
     const offset = (i * 20) / 38;
     for (let section = 0; section < 4; section++) {
       add(
-        i < 12 ? 'plank' : 'box',
+        'plank',
         i % 3 ? wood : 0xb47449,
         section * 5 + 2.5,
         -0.137 - factory.rand() * 0.039,
         -offset - 0.256,
-        4.975,
+        4.949,
         0.292,
-        0.526,
+        0.497,
         'timber',
       );
+    }
+    if (i % 2 === 0) {
+      for (const x of [0.26, 4.76, 15.24, 19.74]) {
+        add('cap', bronze, x, -0.003, -offset - 0.256, 0.055, 0.062, 0.055, 'metal');
+      }
     }
     add('ball', bronze, offset + 0.244, 0.012, -0.24, 0.058, 0.018, 0.058, 'metal');
   }
@@ -207,6 +241,37 @@ export function harbour(factory: Foundry) {
       }
     }
     if (i % 3 === 0) lantern(dock, px + 0.33, 0, -1.34, 1.125);
+  }
+  // A pair of narrow promenades wrap the goods shed. Leave the space
+  // under the hook open, with tall lamp posts marking both ends.
+  for (const sign of [-1, 1]) {
+    const x = 10 + sign * 9.84;
+    const corner = 10 + sign * 6.11;
+    const rear = -19.81;
+    const turn = (sign * Math.PI) / 2;
+    add('quayLedge', bronze, x, -0.83, -10, 20.18, 0.47, 0.99, 'metal', 0, turn);
+    add('quayLedge', iron, x, -0.39, -10, 20, 0.57, 0.67, 'metal', 0, turn);
+    for (let i = 0; i < 8; i++) {
+      const z = rear + 2.56 * i;
+      add('corbel', 0x885336, x, -1.69, z, 0.52, 1.08, 1.27, 'metal', 0, turn);
+      add('stud', gild, x + 0.531 * sign, -0.61, z, 0.116, 0.116, 0.197, 'metal', 0, turn);
+      add('baluster', 0xfff5ec, x, 0, z, 0.674, 0.687, 0.674, 'metal');
+      if (i === 7) continue;
+      for (const h of [0.43, 1.11])
+        bar([x, h, z], [x, h, z + 2.56], h > 1 ? 0.078 : 0.046, h > 1 ? bronze : iron);
+      for (const s of [-1, 1])
+        bar([x, 0.44, z + 1.28], [x, 1.1, z + 1.28 + 1.15 * s], 0.044, bronze);
+    }
+    for (const h of [0.43, 1.11]) bar([x, h, rear], [corner, h, rear], 0.074, bronze);
+    add('baluster', 0xfff6e8, (x + corner) / 2, 0, rear, 0.66, 0.67, 0.66, 'metal');
+    lantern(dock, corner, 0, rear, 1.16);
+  }
+  add('quayLedge', bronze, 10, -0.81, -19.94, 20.17, 0.69, 0.91, 'metal', 0, Math.PI);
+  add('quayLedge', iron, 10, -0.35, -19.97, 20.14, 0.49, 0.52, 'metal', 0, Math.PI);
+  for (let i = -5; i <= 5; i++) {
+    const x = 10 + i * 1.88;
+    add('corbel', bronze, x, -1.66, -19.97, 0.48, 1.35, 1, 'metal', 0, Math.PI);
+    add('stud', gild, x, -0.54, -20.47, 0.107, 0.107, 0.152, 'metal');
   }
   for (const px of [1.5, 9.7, 18.3]) {
     for (const pz of [-1.6, -10, -18.4]) {

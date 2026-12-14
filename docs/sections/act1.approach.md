@@ -2,6 +2,8 @@
 
 This section starts on final approach. It is also a short, reproducible way to inspect the end of the flight from [Old Quay](act1.departure.md). The player should read the landing deck beneath the gear, reduce speed and arrive between the lamps.
 
+Use the [flight feedback shots](flight-feedback.md) to check a deck scrape, a gear strike, repair, loss, retry and departure after a successful stop.
+
 ## Layout and territory
 
 `apps/game/src/features/sections/sections.json` places the courier at (165, −98, −690) facing north. Follow the negative Z axis, descending toward the illuminated ring. The target lives in `features/player/player.ts` as `DOCK`. Keep it aligned with the ring in `features/city/skyline.ts`. The waterfall lies east of the route. The western viaduct offers a separate passage in free flight.
@@ -32,6 +34,11 @@ Use the default chase camera, High preset, 16:9 crop and the same lighting as de
 | A8 | 0, 1.5 and 3.5 s, fixed workshop | `./dev run game capture --id act1.approach --at 0,1.5,3.5 -- --view=workshop --size=1920x1080` |
 | A9 | 0–6 s, balcony flyby | `./dev run game capture --id act1.approach --at 0,1.5,3,4.5,6 --autopilot -- --view=promenade --size=1920x1080` |
 | A10 | 0 s, station entrance | `./dev run game capture --id act1.approach --at 0 -- --view=arcade --size=1920x1080` |
+| A11 | 0 s, station roof and all elevations | `./dev run game capture --id act1.approach --at 0 -- --view=backside,service,roofs,eastwall,train,concourse --size=1920x1080` |
+| A12 | 0–6 s, pass behind the station | `./dev run game capture --id act1.approach --at 0,1.5,3,4.5,6 --autopilot -- --view=roundhouse --size=1920x1080` |
+| A13 | 0 s, industrial district and western crossing | `./dev run game capture --id act1.approach --at 0 -- --view=forge,gears,machined,mills,arch,westbank --size=1920x1080` |
+| A14 | 0 s, residential islands | `./dev run game capture --id act1.approach --at 0 -- --view=outpost,courtyard --size=1920x1080` |
+| A15 | 0 s, freight yard, passenger stairs and terrace returns | `./dev run game capture --id act1.approach --at 0 -- --view=yard,terrace,apron --size=1920x1080` |
 
 Repeat A10 with `--view=gatehouse` for the tower cornice, `--view=city` for the clock and gear house and `--view=foundry` for the dormers, flues and roof lanterns. Use `--webgl` after the separator to check the fallback renderer.
 
@@ -48,6 +55,10 @@ Use `--view=lowbridge` and `--view=causeway` to check the smaller crossing and i
 - C. At A7 knots and wear vary between boards. The bronze fasteners and dovetail plates sit against the timber, with a continuous backing visible through the joints.
 - C. At A8 the figure crosses behind the stationary window bars and a workbench. A9 shows the sky reflection moving across the glass. The balcony rails return to the wall, and the supports meet the curved ledge.
 - S. At A10 the adjoining workshops have different furnishings. Turned railings, banner seams and raised door scrollwork stay readable from the deck.
+- C. At A11 and A12 curved standing seams follow each wing up to the cupolas. The enamel clock, arched window and loading doors stay seated as the camera passes the rear wall.
+- C. At A13 roof glazing ends at the lantern collar. Both sides of the mill have workshops. The wheel has machined teeth and recessed spokes, and the crossing has a continuous vaulted underside.
+- C. A14 shows the service entrances, framed vents, storey ledges and roof details on the smaller towers.
+- C. A15 shows a continuous path over the grassy bank, with both stair rails connected to the landing and a paved platform below each rear door.
 - S. The moving gear and waterfall establish the port's scale during approach.
 
 Confirm `APPROACH`, `DOCKED` and `[route] END` in the automated route. In manual play, take off after docking and check the transition to `EXPLORE`. Run the full gate before accepting a change. These criteria describe the review to perform.

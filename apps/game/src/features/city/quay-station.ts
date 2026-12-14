@@ -1,6 +1,7 @@
 import { CircleGeometry, Vector2 } from 'three/webgpu';
 import { badge, lantern, standard } from './dock-fittings';
 import { bronze, type District, gild, iron, roof, wood } from './foundry';
+import { freightDoor, loadingBay } from './quay-loading';
 import { casting, turned } from './station-moulds';
 
 const COPPER = 0xb36a40,
@@ -53,11 +54,13 @@ function vault() {
       36,
     );
   }
-  // Return the last hoop over a louvred smoke vent on the seaward gable.
+  // Return the last hoop over a louvred smoke vent. The dark recess and
+  // rolled undersides keep the brickwork out of view when flying underneath.
   arch(
     straps,
     [
-      [3.6, -9.98, iron],
+      [0, -10.02, RECESS],
+      [3.6, -10.02, RECESS],
       [3.65, -10.13, RECESS],
       [3.83, -10.26, COPPER],
       [3.97, -10.25, BRASS],
@@ -66,11 +69,20 @@ function vault() {
     ],
     32,
   );
+  const slat: [height: number, depth: number, tint: number][] = [
+    [-0.025, 0.01, RECESS],
+    [-0.013, 0.175, 0x142427],
+    [0.016, 0.215, TEAL],
+    [0.049, 0.212, 0x4c8381],
+    [0.34, 0.061, 0x173438],
+    [0.354, 0.009, RECESS],
+  ];
   for (let i = 0; i < 10; i++) {
-    straps.grid(1, 3, (u, v) => {
-      const y = 0.36 * (i + v);
-      const extent = Math.sqrt(3.68 ** 2 - y ** 2);
-      return [(1 - 2 * u) * extent, y, -10.193 + v * 0.151, v === 1 ? RECESS : TEAL, 1 - v * 0.86];
+    straps.grid(1, slat.length - 1, (u, _v, j) => {
+      const [height, depth, tint] = slat[j] as [number, number, number];
+      const y = 0.36 * i + height;
+      const extent = Math.sqrt(3.75 ** 2 - y ** 2);
+      return [(1 - 2 * u) * extent, y, -10 - depth, tint];
     });
   }
   const gable = new CircleGeometry(5.6, 42, 0, Math.PI);
@@ -229,6 +241,7 @@ function ledge() {
 export function quayMoulds() {
   return {
     ...vault(),
+    quayFreight: freightDoor(),
     quayLedge: ledge(),
     quayArch: fanlight(),
     quayGlass: new CircleGeometry(3.717, 42, 0, Math.PI),
@@ -333,9 +346,8 @@ export function quayStation(site: District) {
     add('surround', bronze, px, 2.16, pz, 1.3, 2, 2.6, 'metal', 0, angle);
     add('quayLedge', bronze, px, 1.1, pz, 2.06, 0.26, 0.54, 'metal', 0, angle);
   }
-  for (const dx of [-3.35, 0, 3.35]) windowBay(x + dx, z - 10.07, Math.PI);
+  for (const dx of [-3.35, 3.35]) windowBay(x + dx, z - 10.07, Math.PI);
   add('quayLedge', iron, x, 4.04, z - 10.04, 11.35, 0.45, 0.72, 'metal', 0, Math.PI);
-  add('quayLedge', bronze, x, 0.27, z - 9.94, 11.34, 0.52, 0.5, 'metal', 0, Math.PI);
   add('rod', iron, x, 1.5, z + 1.08, 0.1, 2.82, 0.08, 'metal');
   add('disc', 0x25424b, x, 1.54, z + 1.14, 0.95, 0.95, 0.109, 'metal');
   badge(site, x, 1.54, z + 1.28, 0.885);
@@ -348,4 +360,5 @@ export function quayStation(site: District) {
     add('rod', bronze, px, h - 0.37, pz, 0.724, 0.098, 0.724, 'metal');
     add('collar', bronze, px, h - 0.13, pz, 0.72, 0.234, 0.72, 'metal');
   }
+  loadingBay(site, x, z - 10);
 }

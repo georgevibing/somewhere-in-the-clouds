@@ -212,13 +212,22 @@ export function foliage() {
   return { material, time };
 }
 
-export function sprigs() {
-  const positions: number[] = [],
-    normals: number[] = [],
-    coords: number[] = [],
-    colors: number[] = [],
-    flex: number[] = [],
-    indices: number[] = [];
+// A meadow can span hundreds of thousands of vertices. Store each value at
+// its final precision right away to avoid growing five arrays of doubles.
+export function sprigs(estimatedVertices: number) {
+  const capacity = Math.max(1, Math.ceil(estimatedVertices));
+  let positions = new Float32Array(3 * capacity),
+    normals = new Float32Array(3 * capacity),
+    coords = new Float32Array(2 * capacity),
+    colors = new Float32Array(3 * capacity),
+    flex = new Float32Array(capacity);
+  const indices: number[] = [];
+  let count = 0;
+  function grow(source: Float32Array) {
+    const larger = new Float32Array(source.length * 2);
+    larger.set(source);
+    return larger;
+  }
   function point(
     x: number,
     y: number,
@@ -233,20 +242,40 @@ export function sprigs() {
     light: number,
     bend: number,
   ) {
-    positions.push(x, y, z);
-    normals.push(nx, ny, nz);
+    if (count === flex.length) {
+      positions = grow(positions);
+      normals = grow(normals);
+      coords = grow(coords);
+      colors = grow(colors);
+      flex = grow(flex);
+    }
+    const offset = count * 3;
+    positions[offset] = x;
+    positions[offset + 1] = y;
+    positions[offset + 2] = z;
+    normals[offset] = nx;
+    normals[offset + 1] = ny;
+    normals[offset + 2] = nz;
     // Inset the UVs to protect fine silhouettes from neighbouring mip tiles.
-    coords.push(((tile % 4) + 0.06 + u * 0.88) / 4, (Math.floor(tile / 4) + 0.04 + v * 0.9) / 2);
-    colors.push(tint.r * light, tint.g * light, tint.b * light);
-    return flex.push(bend) - 1;
+    coords[count * 2] = ((tile % 4) + 0.06 + u * 0.88) / 4;
+    coords[count * 2 + 1] = (Math.floor(tile / 4) + 0.04 + v * 0.9) / 2;
+    colors[offset] = tint.r * light;
+    colors[offset + 1] = tint.g * light;
+    colors[offset + 2] = tint.b * light;
+    flex[count] = bend;
+    return count++;
   }
   function finish(name: string, material: MeshStandardNodeMaterial) {
     const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
-    geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
-    geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
-    geometry.setAttribute('uv', new Float32BufferAttribute(coords, 2));
-    geometry.setAttribute('flex', new Float32BufferAttribute(flex, 1));
+    // Float32BufferAttribute copies just the used range so spare capacity
+    // doesn't survive in the finished mesh or contribute to its bounds.
+    const trimmed = (values: Float32Array, size: number) =>
+      new Float32BufferAttribute(values.subarray(0, count * size), size);
+    geometry.setAttribute('position', trimmed(positions, 3));
+    geometry.setAttribute('color', trimmed(colors, 3));
+    geometry.setAttribute('normal', trimmed(normals, 3));
+    geometry.setAttribute('uv', trimmed(coords, 2));
+    geometry.setAttribute('flex', trimmed(flex, 1));
     geometry.setIndex(indices);
     const mesh = new Mesh(geometry, material);
     mesh.name = name;

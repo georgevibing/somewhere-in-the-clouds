@@ -8,8 +8,10 @@ import {
   type MeshStandardNodeMaterial,
   Vector3,
 } from 'three/webgpu';
+import { bankX, ORIGIN } from '../world/river';
 import { earthMaterials } from './earth';
 import { rimGarden } from './ferns';
+import { springStones } from './spring';
 import { type Summit, summit } from './summit';
 
 const tau = Math.PI * 2;
@@ -49,7 +51,7 @@ function contours(columns: number) {
     colour.push(pigment.r, pigment.g, pigment.b);
     coords.push(u, v);
   }
-  function finish(name: string, material: MeshStandardNodeMaterial, sealed = true) {
+  function finish(name: string, material: MeshStandardNodeMaterial) {
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new Float32BufferAttribute(pos, 3));
     geometry.setAttribute('color', new Float32BufferAttribute(colour, 3));
@@ -59,7 +61,7 @@ function contours(columns: number) {
     const normals = geometry.getAttribute('normal');
     const left = new Vector3(),
       right = new Vector3();
-    for (let i = 0; sealed && i < normals.count; i += columns + 1) {
+    for (let i = 0; i < normals.count; i += columns + 1) {
       left.fromBufferAttribute(normals, i);
       right.fromBufferAttribute(normals, i + columns);
       left.add(right).normalize();
@@ -110,7 +112,7 @@ export function landforms() {
       const passage =
         z === -1140 ? smoothstep(-dx, 0.57, 0.75) : z === -1020 ? smoothstep(dx, 0.53, 0.71) : 0;
       const stream =
-        waterfall && dz > 0.51 ? 1 - smoothstep(Math.abs(x + dx * r - 260), 27, 47) : 0;
+        waterfall && dz > 0.51 ? 1 - smoothstep(Math.abs(x + dx * r - ORIGIN.x), 27, 47) : 0;
       const curb = z === -942 && dz > 0.43 && Math.abs(dx) < 0.48;
       const ragged =
         field(u, 6, 78) * 0.067 +
@@ -234,15 +236,28 @@ export function landforms() {
         const radius = radial * (rim + near * bulge);
         const px = x + radius * dx,
           pz = z + radius * dz;
-        const basin = waterfall && pz > -876 ? 1 - smoothstep(Math.abs(px - 260), 23, 35) : 0;
         const humus = (0.17 + field(u, 15, radial * 4) * 0.27 + 0.13 * tuft) * radial;
         const rise =
           near *
-          (1 - basin) *
           (curb ? 0.21 : 1) *
           scale *
           (1.36 + 0.92 * furrow + 1.23 * tuft + 0.46 * field(u, 12, 17));
-        const h = humus + rise * (1 - curl * 0.72) - basin * 0.46 - lip * v - 1.6 * scale * curl;
+        let soil = humus + rise * (1 - curl * 0.72);
+        let damp = 0;
+        if (waterfall && pz > ORIGIN.z - 65) {
+          // Cut the spring into the summit itself. The soil wraps down around the
+          // brink with the moss, so there's no separate end to either bank.
+          const dx = px - ORIGIN.x,
+            dz = pz - ORIGIN.z;
+          const side = Math.sign(dx) || 1;
+          const shore = Math.max(side * (dx - bankX(side, dz)), -53 - dz);
+          const mound = 1.65 + 0.65 * tuft + 0.57 * furrow;
+          const ledge = ORIGIN.y - y + 0.17 + clamp(shore, -2, 1.8) * 0.78;
+          const bank = ledge + (mound - 1) * smoothstep(shore, 0, 4);
+          soil = lerp(bank, soil, smoothstep(shore, 3.2, 11));
+          damp = 1 - smoothstep(shore + 0.7 * tuft, -0.5, 2.8);
+        }
+        const h = soil - lip * v - 1.6 * scale * curl;
         const mix = clamp(
           0.52 + 0.24 * field(u, 17, radial * 6 + v) + 0.23 * tuft + 0.14 * furrow,
           0,
@@ -256,11 +271,9 @@ export function landforms() {
         pigment
           .copy(juniper)
           .lerp(meadow, 0.37 + 0.54 * mix)
-          .lerp(
-            lichen,
-            clamp(0.18 + 0.47 * mix - 0.65 * curl + 0.21 * tuft - 0.18 * basin, 0, 0.81),
-          )
+          .lerp(lichen, clamp(0.18 + 0.47 * mix - 0.65 * curl + 0.21 * tuft, 0, 0.81))
           .lerp(juniper, smoothstep(v, 0.2, 0.91) * 0.68)
+          .lerp(wet, damp)
           .multiplyScalar(shade);
         // Unroll the blanket into UV space, adding the arc length around
         // the crown. Projection along world Y stretches a vertical lip.
@@ -271,7 +284,7 @@ export function landforms() {
           a.index % siteStep === 0 &&
           a.index < count &&
           !curb &&
-          stream < 0.24 &&
+          (stream < 0.24 || Math.abs(px - ORIGIN.x) > 27) &&
           a.passage < 0.5 &&
           // The spring tower rises alongside the dock cliff. Leave room for
           // its window ledges so ivy cannot poke through the glazing.
@@ -282,44 +295,20 @@ export function landforms() {
       }
     }
     const cap = turf.finish(`Moss edge ${x}`, materials.moss);
-    isles.push(summit({ x, y, z, r }, cap.geometry, count, topRows));
+    const isle = summit({ x, y, z, r }, cap.geometry, count, topRows);
+    isles.push(isle);
     root.add(cap);
     if (waterfall) {
-      // The banks rise from the same soil as the rim. They follow the stream
-      // back towards the spring, with grass in sheltered pockets of the shale.
-      for (const sign of [-1, 1]) {
-        const bank = contours(72);
-        for (let j = 0; j <= 16; j++) {
-          const across = 1 - j / 8;
-          for (let i = 0; i <= 72; i++) {
-            const along = i / 72,
-              river = 1 - along;
-            const channel = field(along, 7, sign * 19);
-            const lobe = field(along, 16, j / 5 + 32);
-            const small = field(along, 33, j / 3 + 9);
-            const width = 5.1 + channel * 1.14 + 0.61 * lobe;
-            const east =
-              257 +
-              1.85 * Math.sin(river * 6.3) +
-              sign * ((27.8 + 1.12 * channel) * (1 - 0.36 * river * river) + 0.87 * lobe);
-            const px = east + across * width;
-            const pz = -881 + 46 * along + 0.53 * small;
-            const end = Math.min(smoothstep(along, 0, 0.12), smoothstep(river, 0, 0.16));
-            const hill = 0.88 + 0.22 * channel + 0.23 * lobe + 0.091 * small;
-            const py = y - 1.6 + end * (1 - across ** 4) * (4.73 * hill + 0.38 * sign * across);
-            const grass = smoothstep(sign * across + 0.4 * channel + 0.32 * small, -0.41, 0.32);
-            pigment
-              .copy(slate)
-              .lerp(sandstone, 0.63 + 0.26 * lobe)
-              .lerp(meadow, grass)
-              .lerp(lichen, grass * (0.39 + 0.33 * lobe))
-              .multiplyScalar(0.82 + 0.31 * small + 0.18 * channel);
-            bank.point(px, py, pz, px / 19, pz / 19, pigment);
-            if (j === 8 && i % 9 === 1 && end > 0.85)
-              garden.push({ x: px, y: py, z: pz, angle: (sign * tau) / 4, length: 2.4 });
-          }
+      root.add(springStones(materials.rock));
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 13; i++) {
+          const dz = -49 + 3.3 * i + field(i / 13, 9, side);
+          const px = ORIGIN.x + bankX(side, dz) + side * (4 + 2.2 * field(i / 13, 7, side));
+          const pz = ORIGIN.z + dz;
+          const py = isle.ground(px, pz);
+          if (py !== undefined)
+            garden.push({ x: px, y: py, z: pz, angle: (-side * tau) / 4, length: 2.4 });
         }
-        root.add(bank.finish('Spring bank', materials.rock, false));
       }
     }
     if (garden.length) root.add(rimGarden(garden, seed));

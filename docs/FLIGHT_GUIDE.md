@@ -50,9 +50,9 @@ Follow the top compass and gold marker. The chart rotates with the aircraft. Slo
 .\dev.cmd run game capture --id act1.departure --at 7,22,32,118,295,334 --autopilot -- --tour
 ```
 
-Serve the static site in `apps/game/dist/` over HTTPS. Relative URLs support a subdirectory. The build includes the project's [MIT license](../LICENSE) and the [Three.js notice](../apps/game/public/licenses/three-LICENSE.txt). Development-only tools are stripped at build time. The gate checks lint, tests, build, browser smoke tests and registration of assets. CI uses the workspace lockfile.
+Serve the full contents of `apps/game/dist/` over HTTPS, including `LICENSE.txt`, `credits.json` and `licenses/`. Relative URLs support a subdirectory. The build includes [the project and third-party notices](ASSET_PIPELINE.md#licensing) and strips development tools.
 
-Run `./dev gate` locally while the repository is private. GitHub CI is disabled for this period. After making the repository public, enable it with `gh workflow enable ci.yml`. The job also checks repository visibility before requesting a runner.
+Run `./dev gate` locally to check lint, unit tests, the production build, browser smoke tests and asset registration. The [CI job](../.github/workflows/ci.yml) runs only in public repositories with the workflow enabled.
 
 On Linux the browser tests default to SwiftShader. Set `GPU=1` for a Linux machine with graphics hardware or `GPU=0` to reproduce the software run on another platform. Software tests use one worker and a smaller viewport. The manual flight test advances 15 simulation ticks per rendered frame. The game still simulates at 60 Hz.
 

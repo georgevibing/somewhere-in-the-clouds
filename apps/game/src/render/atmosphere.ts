@@ -1,5 +1,6 @@
 import {
   Break,
+  Continue,
   dot,
   exp,
   Fn,
@@ -27,102 +28,11 @@ import {
   type PerspectiveCamera,
   RedFormat,
   RepeatWrapping,
+  RGFormat,
   Vector3,
 } from 'three/webgpu';
+import { banks, type CloudPixels, EROSION_SIZE, WEATHER_SIZE } from './cloud-volume';
 
-// A tileable 3D fBm field. Each octave interpolates a different lattice into the same volume.
-function erosion() {
-  const size = 128;
-  let seed = 5193;
-  const rand = () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  const values = new Float32Array(size ** 3);
-  for (let n = 4; n <= size; n *= 2) {
-    const noise = Float32Array.from({ length: n ** 3 }, () => rand() - 0.5);
-    const mask = n - 1;
-    const weight = 0.71 * (4 / n) ** 0.73;
-    let i = 0;
-    for (let z = 0; z < size; z++) {
-      const w = (z * n) / size,
-        iz = Math.floor(w),
-        fz = w - iz;
-      for (let y = 0; y < size; y++) {
-        const v = (y * n) / size,
-          iy = Math.floor(v),
-          fy = v - iy;
-        const a = n * (iy + n * iz),
-          b = n * (((iy + 1) & mask) + n * iz);
-        const c = n * (iy + n * ((iz + 1) & mask)),
-          d = n * (((iy + 1) & mask) + n * ((iz + 1) & mask));
-        for (let x = 0; x < size; x++) {
-          const u = (x * n) / size,
-            ix = Math.floor(u),
-            fx = u - ix,
-            j = (ix + 1) & mask;
-          const lo =
-            ((noise[a + ix] ?? 0) * (1 - fx) + (noise[a + j] ?? 0) * fx) * (1 - fy) +
-            ((noise[b + ix] ?? 0) * (1 - fx) + (noise[b + j] ?? 0) * fx) * fy;
-          const hi =
-            ((noise[c + ix] ?? 0) * (1 - fx) + (noise[c + j] ?? 0) * fx) * (1 - fy) +
-            ((noise[d + ix] ?? 0) * (1 - fx) + (noise[d + j] ?? 0) * fx) * fy;
-          values[i] = (values[i] ?? 0) + ((1 - fz) * lo + fz * hi) * weight;
-          i++;
-        }
-      }
-    }
-  }
-  const tex = new Data3DTexture(
-    Uint8Array.from(values, (v) => Math.min(255, Math.max(0, 128 + v * 310))),
-    size,
-    size,
-    size,
-  );
-  tex.format = RedFormat;
-  tex.wrapS = tex.wrapT = tex.wrapR = RepeatWrapping;
-  tex.magFilter = tex.minFilter = LinearFilter;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-// The art-directed banks are ellipsoidal density envelopes, sampled both by gameplay and the GPU.
-const banks = [
-  [-490, 294, -930, 385, 164, 350],
-  [-533, 155, -1309, 168, 96, 210],
-  [-272, 152, -724, 103, 58, 112],
-  [-194, 123, -751, 65, 53, 89],
-  [-119, 89, -601, 43, 36, 76],
-  [-166, 78, -592, 39, 38, 67],
-  [-156, 0, -1007, 138, 73, 96],
-  [-319, -63, -1189, 169, 92, 178],
-  [-112, 225, -1146, 155, 67, 171],
-  [206, 44, -1490, 318, 81, 132],
-  [397, 131, -1189, 204, 83, 169],
-  [460, -225, -720, 161, 91, 129],
-  [-287, 263, -820, 178, 132, 170],
-  [-415, 205, -735, 206, 117, 166],
-  [-356, 72, -524, 80, 31, 74],
-  [-161, -111, -730, 93, 42, 110],
-  [585, 195, -910, 284, 184, 270],
-  [946, 348, -1150, 600, 108, 224],
-  [7, -167, -675, 113, 36, 108],
-  [304, -111, -604, 90, 54, 130],
-  [-112, -143, -445, 94, 83, 103],
-  [76, -57, -398, 40, 17, 44],
-  [-255, -249, -890, 430, 45, 132],
-  [387, -272, -917, 210, 120, 186],
-  [260, -314, -759, 110, 66, 119],
-  [75, -260, -1131, 159, 75, 195],
-  [-960, 65, -1430, 290, 120, 390],
-  [0, -190, -1740, 950, 81, 460],
-  [1650, 22, -900, 880, 200, 880],
-  [660, 112, 740, 240, 143, 225],
-  [-603, -68, 505, 246, 170, 154],
-  [-418, -70, 737, 500, 118, 200],
-  [-920, 133, -360, 360, 158, 218],
-  [443, -167, 95, 148, 133, 108],
-] as const;
 export function cloudCover(v: Vector3) {
   let density = Math.max(0, (-v.y - 305) / 126);
   for (const [x, y, z, rx, ry, rz] of banks) {
@@ -132,40 +42,17 @@ export function cloudCover(v: Vector3) {
   return Math.min(1, density);
 }
 
-/** A sparse authored map sampled in world space with turbulent erosion in the march. */
-function weather() {
-  const nx = 256,
-    ny = 96,
-    nz = 256;
-  const pixels = new Uint8Array(nx * ny * nz);
-  for (const [x, y, z, w, h, d] of banks) {
-    const cx = 128 + x / 16,
-      cy = 48 + y / 12,
-      cz = 128 + (z + 600) / 16;
-    for (let k = Math.max(0, Math.floor(cz - d / 16)); k <= Math.min(nz - 1, cz + d / 16); k++)
-      for (let j = Math.max(0, Math.floor(cy - h / 12)); j <= Math.min(ny - 1, cy + h / 12); j++)
-        for (
-          let i = Math.max(0, Math.floor(cx - w / 16));
-          i <= Math.min(nx - 1, cx + w / 16);
-          i++
-        ) {
-          const f =
-            1 -
-            ((((i - cx) * 16) / w) ** 2 + (((j - cy) * 12) / h) ** 2 + (((k - cz) * 16) / d) ** 2);
-          const offset = i + nx * (j + ny * k);
-          pixels[offset] = Math.max(pixels[offset] ?? 0, 255 * f);
-        }
-  }
-  const tex = new Data3DTexture(pixels, nx, ny, nz);
-  tex.format = RedFormat;
-  tex.minFilter = tex.magFilter = LinearFilter;
-  tex.needsUpdate = true;
-  return tex;
-}
+export function atmosphere(pixels: CloudPixels) {
+  const noise = new Data3DTexture(pixels.noise, EROSION_SIZE, EROSION_SIZE, EROSION_SIZE);
+  noise.format = RedFormat;
+  noise.wrapS = noise.wrapT = noise.wrapR = RepeatWrapping;
+  noise.magFilter = noise.minFilter = LinearFilter;
+  noise.needsUpdate = true;
 
-export function atmosphere() {
-  const noise = erosion(),
-    map = weather();
+  const map = new Data3DTexture(pixels.field, ...WEATHER_SIZE);
+  map.format = RGFormat;
+  map.minFilter = map.magFilter = LinearFilter;
+  map.needsUpdate = true;
   const eye = uniform(new Vector3()),
     right = uniform(new Vector3()),
     up = uniform(new Vector3()),
@@ -226,28 +113,36 @@ export function atmosphere() {
       const stride = float(1730).div(float(samples)).toVar();
       const total = depth.min(1730).toVar();
       const drift = vec3(clock.mul(0.95), clock.mul(0.18), clock.mul(0.42));
-      const coverage = (p: Node<'vec3'>) =>
-        max(
-          texture3D(
-            map,
-            p
-              .add(vec3(8, 6, 608))
-              .div(vec3(4096, 1152, 4096))
-              .add(0.5),
-            0,
-          ).r,
-          p.y.negate().sub(300).div(129).clamp(),
+      const field = (p: Node<'vec3'>) =>
+        texture3D(
+          map,
+          p
+            .add(vec3(8, 6, 608))
+            .div(vec3(4096, 1152, 4096))
+            .add(0.5),
+          0,
         );
+      const deck = (p: Node<'vec3'>) => p.y.negate().sub(300).div(129).clamp();
       const fbm = (p: Node<'vec3'>) => texture3D(noise, p, 0).r.sub(0.5);
       const shadow = vec3(0.032, 0.048, 0.083).add(vec3(0.067, 0.033, 0.014).mul(glare));
       const sunny = vec3(0.478, 0.476, 0.486).add(vec3(4.2, 1.61, 0.38).mul(glare));
       const d = jitter.mul(stride).mul(0.066).toVar();
-      Loop(samples.mul(3), () => {
+      Loop(samples.mul(3), ({ i }) => {
         If(d.greaterThan(total).or(trans.lessThan(0.01)), () => {
           Break();
         });
         const pos = eye.add(ray.mul(d)).toVar();
-        const cover = coverage(pos).toVar();
+        const air = field(pos).toVar();
+        // Two trilinear footprints (2 * 44 m) plus rounding margin, then
+        // L1 / sqrt(3) bounds the distance from below. Respect the deck too.
+        // Only skip full strides. Repeated additions preserve f32 sample locations.
+        const empty = air.g.mul(1020).sub(92).div(Math.sqrt(3)).min(pos.y.add(299));
+        If(d.greaterThan(40).and(empty.greaterThan(stride.mul(3))), () => {
+          for (let k = 0; k < 4; k++) d.addAssign(stride);
+          i.addAssign(3);
+          Continue();
+        });
+        const cover = max(air.r, deck(pos)).toVar();
         const stepSize = mix(stride, stride.mul(0.34), smoothstep(0.0, 0.015, cover))
           .mul(mix(0.36, 1, smoothstep(0, 40, d)))
           .toVar();
@@ -275,7 +170,7 @@ export function atmosphere() {
               .sub(0.419)
               .clamp();
             const ahead = pos.add(lightDir.mul(44));
-            const shade = coverage(ahead)
+            const shade = max(field(ahead).r, deck(ahead))
               .add(fbm(f.add(lightDir.mul(0.142))).mul(1.25))
               .sub(0.36)
               .clamp();

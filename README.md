@@ -1,8 +1,16 @@
 # Somewhere in the Clouds
 
-Fly a steam courier through a floating city in your browser. The docks are straight ahead. The scenic route goes under the bridge.
+Pilot a steam courier through a miniature world of floating islands in this single-player flight sim for desktop browsers.
+
+Follow [@georgevibing](https://x.com/georgevibing) on X for development updates.
 
 ![A red steam courier at Old Quay, with a passenger airship crossing the sunset above Brasswick](docs/screenshots/old-quay.webp)
+
+## The Brasswick Run
+
+Leave **Old Quay** as a passenger airship crosses your path. Look for the great gear turning above the city, line up with the lamps at **Brasswick Docks** and slow below 50 km/h to berth.
+
+Take off again to explore. Skim the orchards, duck under the viaduct or follow the river to where it spills into the clouds.
 
 <p align="center">
   <img src="docs/screenshots/pilot.webp" width="49%" alt="A goggled pilot in a red scarf at the controls">
@@ -11,13 +19,23 @@ Fly a steam courier through a floating city in your browser. The docks are strai
 
 ## Take off
 
-Use Git LFS, Python 3.8+, Node.js 22.12+ and pnpm 12.29.0. On Windows, replace `./dev` with `.\dev.cmd`.
+Use Python 3.8+, Node.js 22.12+ and pnpm 12.29.0. Install Git LFS before cloning, or run `git lfs pull` if you cloned without it.
+
+Run these commands from the project root. On Windows, use Git for Windows and replace `./dev` with `.\dev.cmd`.
 
 ```sh
 ./dev setup
 ./dev up --open
 ```
 
-Press **W** to fly, **E** for autopilot or **T** for the scenic route.
+Press **W** to fly, **E** for autopilot or **T** for a guided scenic flight. Press **Esc** for controls and settings.
 
-[Flight guide](docs/FLIGHT_GUIDE.md) · [How it works](docs/architecture.md) · [MIT license](LICENSE) · [Credits](licenses/ATTRIBUTION.md)
+## How it works
+
+The game builds the aircraft, city and weather in TypeScript with Three.js. It uses WebGPU with a WebGL2 fallback and synthesizes the music and engine sounds in the browser.
+
+[Flight guide](docs/FLIGHT_GUIDE.md) · [Architecture](docs/architecture.md) · [Asset credits](licenses/ATTRIBUTION.md)
+
+## License
+
+The game code and original assets use the [MIT license](LICENSE). See [licensing details](docs/ASSET_PIPELINE.md#licensing) for Three.js, the Fraunces font, the Blender script and the AI-generated artwork.

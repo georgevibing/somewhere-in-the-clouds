@@ -733,8 +733,9 @@ def run_with_capture(u, command, cmd, sid, at, autopilot, execute):
     if 'capture' in options:
         return execute(cmd)
     folder = os.path.join(unit_dir(u), options.get('out', 'out/shots'))
-    sid = options.get('view', sid)
-    expected = [os.path.join(folder, '%s_%s.png' % (sid, t)) for t in times.split(',')]
+    views = options.get('view', sid).split(',')
+    expected = [os.path.join(folder, '%s_%s.png' % (view, t))
+                for t in times.split(',') for view in views]
     before = {p: frame_stamp(p) for p in expected}
     code = execute(cmd)
     if code:

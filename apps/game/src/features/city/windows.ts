@@ -85,12 +85,16 @@ export function windows() {
   const fresnel = facing.oneMinus().pow(3);
   const slope = smoothstep(0.05, 0.84, side.abs());
   const sheen = smoothstep(0.45, 0.93, uv().y.add(uv().x.sub(0.5).mul(side).mul(0.45)));
+  // The train shed uses blue-green wired glass. At a grazing angle the
+  // sky and the lights in the opposite roofs take over from the interior.
+  const vault = fanlight.mul(smoothstep(0.06, 0.19, lamp.b.sub(lamp.r)));
   const strength = slope
     .mul(0.26)
     .add(sheen.mul(0.28))
     .add(fresnel.mul(0.4))
     .add(0.05)
-    .mul(fanlight.mul(0.68).oneMinus());
+    .mul(fanlight.mul(0.68).oneMinus())
+    .add(vault.mul(fresnel.mul(0.34).add(0.46)));
   const reflection = vec3(0.2, 0.42, 0.74)
     .mul(port.r)
     .add(vec3(0.57, 0.64, 0.74).mul(port.g))
@@ -98,11 +102,14 @@ export function windows() {
     .mul(strength);
   const brass = vec3(0.033, 0.012, 0.008).add(vec3(0.29, 0.135, 0.046).mul(pane.b));
   const transmission = mix(pane.r, 1, fanlight);
+  const cove = uv().sub(0.5).abs();
+  const rim = smoothstep(0.17, 0.48, cove.x.max(cove.y));
+  const below = mix(lit, lit.mul(rim.mul(-0.23).add(0.54)), vault);
   material.colorNode = vec3(0.018, 0.026, 0.04);
   material.roughnessNode = mix(0.42, pane.g.mul(0.16).add(0.08), transmission);
   material.emissiveNode = mix(
     brass,
-    lit.mul(strength.mul(port.r.mul(0.62).add(0.38)).oneMinus()).add(reflection),
+    below.mul(strength.mul(port.r.mul(0.62).add(0.38)).oneMinus()).add(reflection),
     transmission,
   );
   return {

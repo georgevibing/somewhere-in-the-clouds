@@ -114,8 +114,76 @@ function canopy(frame: Workshop) {
   }
   for (const side of [-1, 1]) {
     const x = 0.545 * side;
-    frame.box([x, 0.863, -0.827], [0.195, 0.206, 1.987], oldGold, 'metal', 0.038, [-0.047, 0, 0]);
-    frame.box([x, 0.972, -0.827], [0.189, 0.061, 1.937], leather, 'paint', 0.031, [-0.047, 0, 0]);
+    for (const [z, y] of [
+      [-1.785, 0.812],
+      [0.144, 0.907],
+    ] as const) {
+      frame.turn(
+        [x, y, z],
+        [side, 0, 0],
+        [
+          [-0.109, 0],
+          [-0.108, 0.091, 0.57],
+          [-0.079, 0.124],
+          [0.074, 0.124],
+          [0.103, 0.112, 1.3],
+          [0.111, 0.072, 0.67],
+          [0.111, 0],
+        ],
+        bronze,
+        14,
+      );
+      frame.bolt([side * 0.656, y, z], [side, 0, 0], 0.057, oldGold);
+    }
+    // A cast sill with two proud lips around a recessed, studded waist.
+    // The ends curve down into the hull where the canopy pivots seat.
+    const sill = [
+      [-0.082, 0.963, 0.76],
+      [-0.091, 0.761, 0.35],
+      [0.093, 0.744, 0.43],
+      [0.107, 0.781, 0.79],
+      [0.109, 0.799, 1.42],
+      [0.097, 0.812, 0.54],
+      [0.098, 0.898, 0.87],
+      [0.111, 0.915, 1.37],
+      [0.102, 0.944, 0.93],
+      [0.076, 0.954, 0.5],
+      [-0.082, 0.963, 0.76],
+    ] as const;
+    const row = (v: number) => sill[Math.round(v * (sill.length - 1))] ?? sill[0];
+    frame.patch(
+      24,
+      sill.length - 1,
+      (u, v) => {
+        const [radius, height] = row(v);
+        const z = 1.986 * (u - 0.5);
+        const roll = (2 * u - 1) ** 18;
+        return [
+          x + side * radius * (1 - 0.17 * roll),
+          height + 0.047 * z - 0.05 * roll,
+          -0.827 + z,
+        ];
+      },
+      oldGold,
+      'metal',
+      (_, v) => row(v)[2],
+    );
+    frame.patch(
+      24,
+      12,
+      (u, v) => {
+        const z = 1.929 * (u - 0.5);
+        const r = 1 - 0.67 * (2 * u - 1) ** 22;
+        return [
+          x + 0.094 * r * Math.cos(v * TAU),
+          0.963 + z * 0.047 + 0.05 * r * Math.sin(v * TAU),
+          z - 0.827,
+        ];
+      },
+      leather,
+      'paint',
+      (_, v) => 0.78 + 0.37 * Math.sin(v * TAU),
+    );
     for (let i = 0; i < 9; i++) {
       frame.bolt(
         [x + side * 0.099, 0.832 + 0.01 * i, -1.68 + 0.216 * i],
@@ -218,30 +286,44 @@ function canopy(frame: Workshop) {
       );
       frame.bolt([a + side * 0.056, b, c], [side, 0, 0], 0.021, brass);
     }
-    if (side === 1)
-      frame.patch(
-        11,
-        12,
-        (u, v) => [
-          side * x * (v * 2 - 1),
-          0.869 - 0.021 * u + 1.246 * Math.sin(u * 0.39 * Math.PI) + 0.08 * Math.sin(v * Math.PI),
-          -0.788 - 1.024 * Math.cos(u * 0.39 * Math.PI),
-        ],
-        0xb6dced,
-        'glass',
-      );
-    frame.pipe(
+  }
+  // Form the glass and its crossbar on the same shallow bowed mould.
+  const windscreen = (u: number, v: number): Point => {
+    const bow = Math.sin(v * Math.PI);
+    return [
+      0.555 * (v * 2 - 1),
+      0.869 - 0.05 * u + 1.246 * Math.sin(u * Math.PI) + 0.08 * bow,
+      -0.788 - 1.024 * Math.cos(u * Math.PI) - 0.089 * bow * Math.sin((Math.PI * u) / 0.39),
+    ];
+  };
+  frame.patch(14, 16, (u, v) => windscreen(0.39 * u, v), 0xb6dced, 'glass');
+  frame.pipe(
+    Array.from({ length: 9 }, (_, i) => windscreen(0.19, i / 8)),
+    0.023,
+    steel,
+    'metal',
+    16,
+    8,
+  );
+  for (const end of [0, 1]) {
+    frame.turn(
+      windscreen(0.19, end),
+      [1, end ? -0.224 : 0.224, end ? 0.25 : -0.25],
       [
-        p(0.19, 0),
-        [
-          -0.007,
-          0.869 - 0.05 * 0.19 + 1.246 * Math.sin(0.19 * Math.PI) + 0.08,
-          -0.788 - 1.024 * Math.cos(0.19 * Math.PI),
-        ],
+        [-0.085, 0, 0.65],
+        [-0.085, 0.022, 0.6],
+        [-0.067, 0.038, 1.24],
+        [0, 0.051],
+        [0.067, 0.038, 1.24],
+        [0.085, 0.022, 0.6],
+        [0.085, 0, 0.65],
       ],
-      0.026,
-      steel,
+      bronze,
+      10,
     );
+    const [x, y, z] = windscreen(0.19, end);
+    const side = end ? 1 : -1;
+    frame.bolt([x + side * 0.082, y - 0.018, z + 0.02], [side, 0, 0], 0.023, brass);
   }
   for (const f of [0.39, 0.653, 0.947]) {
     const height = 0.869 - 0.05 * f + 1.246 * Math.sin(f * Math.PI),

@@ -1,25 +1,16 @@
-import { Group } from 'three/webgpu';
+import { Group, LOD } from 'three/webgpu';
 import { DOCK } from '../player/player';
 import { landforms } from './cliffs';
 import { dockhand } from './crew';
 import { decking, INSET_PITCH } from './decking';
 import { standard } from './dock-fittings';
-import {
-  amber,
-  brick,
-  bronze,
-  type District,
-  type Foundry,
-  gild,
-  iron,
-  red,
-  tau,
-  yellow,
-} from './foundry';
+import { amber, bronze, type District, type Foundry, gild, iron, tau, yellow } from './foundry';
 import { gardens } from './gardens';
+import { gearHouse } from './gear-house';
 import { barrel, crate } from './harbour';
-import { concourse, gearHouse } from './station';
+import { concourse } from './station';
 import { tower } from './towers';
+import { bridge } from './viaduct';
 
 function island(
   terrain: ReturnType<typeof landforms>,
@@ -54,173 +45,26 @@ function island(
   }
 }
 
-function viaduct(
-  factory: Foundry,
-  site: District,
-  terrain: ReturnType<typeof landforms>,
-  west: number,
-  east: number,
-  z: number,
-) {
-  const { add, bar } = site;
-  // Sample the summit at each landing so the deck clears the higher lip.
-  function bank(x: number) {
-    for (const isle of terrain.isles) {
-      const ground = isle.ground(x, z);
-      if (ground !== undefined) return ground;
-    }
-    throw new Error(`Missing viaduct bank at ${x}, ${z}`);
-  }
-  const left = bank(west),
-    right = bank(east);
-  const y = Math.max(left, right) + 3.6;
-  const span = east - west,
-    cx = (west + east) / 2,
-    depth = Math.max(10, span * 0.19),
-    width = span + depth * 0.6,
-    r = span * 0.41;
-  const crown = y - depth * 0.5;
-  const spring = crown - r;
-
-  // A single arch spans the open air. Its shoulders key into the rock at
-  // spring level. Only a bank below that level needs a freestanding pier.
-  function abutment(x: number, ground: number, side: number) {
-    const px = x + side * depth * 0.21;
-    const foot = Math.min(spring, ground - 1.4);
-    const height = crown - foot;
-    add('box', 0x695856, px, crown - height / 2, z, depth, height, depth, 'brick');
-    factory.solid(px, crown - height / 2, z, depth, height, depth);
-
-    // Seat the first stones of the arch on a banded course. A stepped
-    // corbel returns into the cliff below it, clear of the flight path.
-    const ledge = depth * 1.16;
-    add('plank', iron, px, spring, z, ledge, depth * 0.15, ledge, 'metal');
-    add(
-      'plank',
-      bronze,
-      px,
-      spring + depth * 0.06,
-      z,
-      ledge + 0.3,
-      depth * 0.04,
-      ledge + 0.3,
-      'metal',
-    );
-    if (foot === spring) {
-      for (let step = 1; step <= 3; step++) {
-        const w = depth * (1.1 - step * 0.18);
-        const bx = px - side * step * depth * 0.09;
-        const by = spring - step * depth * 0.15;
-        add('plank', 0x65504a, bx, by, z, w, depth * 0.16, depth, 'brick');
-        factory.solid(bx, by, z, w, depth * 0.16, depth);
-      }
-    } else {
-      const sill = ground + depth * 0.4;
-      add('plank', iron, px, sill, z, ledge, depth * 0.21, ledge, 'metal');
-      add('plank', bronze, px, sill + depth * 0.1, z, ledge, depth * 0.06, ledge, 'metal');
-      const opening = spring - sill - depth * 0.72;
-      if (opening < depth) return;
-      for (const face of [-1, 1]) {
-        const pz = z + face * depth * 0.5;
-        const py = (sill + spring) / 2;
-        const yaw = face < 0 ? Math.PI : 0;
-        add('arch', bronze, px, py, pz, depth * 0.62, opening, 1.25, 'metal');
-        add(
-          'pane',
-          0xc56339,
-          px,
-          py,
-          pz + face * 0.66,
-          depth * 0.45,
-          opening - 2,
-          1,
-          'glass',
-          0,
-          yaw,
-        );
-      }
-    }
-  }
-
-  abutment(west, left, 1);
-  abutment(east, right, -1);
-  add('box', 0x684343, cx, (y + crown) / 2, z, width, y - crown, depth, 'brick');
-  add('box', bronze, cx, y, z, width, 2.6, depth * 1.09, 'metal');
-  for (const lane of [-1, 1]) {
-    add('box', iron, cx, crown + r * 0.09, z + lane * depth * 0.524, width, 1.41, 1.54, 'metal');
-    for (const up of [1.71, 3.54])
-      add('box', iron, cx, y + up, z + lane * depth * 0.46, width, 0.44, 0.67, 'metal');
-  }
-  factory.solid(cx, (y + 4 + crown) / 2, z, width, y + 4 - crown, depth);
-  const angle = Math.PI / 12;
-  for (let n = 0; n < 12; n++) {
-    const a = (n + 0.5) * angle;
-    const bx = cx + r * Math.cos(a),
-      by = spring + r * Math.sin(a);
-    // Fit the brick infill between adjacent joints. Constant-width blocks
-    // poke through the underside where the arch turns almost vertical.
-    const x0 = cx + r * Math.cos((n + 1) * angle);
-    const x1 = cx + r * Math.cos(n * angle);
-    add(
-      'box',
-      brick,
-      (x0 + x1) / 2,
-      (by + crown) / 2,
-      z,
-      x1 - x0,
-      crown - by,
-      depth * 0.91,
-      'brick',
-    );
-    add(
-      'plank',
-      n === 5 || n === 6 ? 0xb57443 : 0x715249,
-      bx,
-      by,
-      z,
-      r * 0.267,
-      r * 0.161,
-      depth * 1.11,
-      'metal',
-      a - Math.PI / 2,
-    );
-    factory.solid((x0 + x1) / 2, (by + crown) / 2, z, x1 - x0, crown - by + r * 0.16, depth);
-  }
-  for (const lane of [-1, 1]) {
-    const pz = z + depth * 0.46 * lane;
-    const intervals = Math.ceil(span / 13);
-    for (let i = 0; i <= intervals; i++) {
-      const px = west + (i * span) / intervals;
-      bar([px, y, pz], [px, y + 5, pz], 0.58, iron);
-      add('cap', yellow, px, y + 5, pz, 1.08, 2.42, 1.08, 'glow');
-      add('cone', bronze, px, y + 6.78, pz, 1.611, 1.39, 1.611, 'metal');
-    }
-  }
-}
-
 function orrery(factory: Foundry) {
   const wheel = factory.district('Great wheel');
   const { add } = wheel;
-  add('ring', gild, 0, 0, 0, 34, 34, 35, 'metal');
-  add('ring', 0xffc97e, 0, 0, 3.17, 34, 34, 12, 'metal');
-  add('ring', bronze, 0, 0, -2.5, 31, 31, 23, 'metal');
+  const enamel = 0xfffcf7;
+  add('greatRim', enamel, 0, 0, 0, 1, 1, 1, 'metal');
+  add('greatHub', enamel, 0, 0, 0, 1, 1, 1, 'metal');
   for (let i = 0; i < 16; i++) {
     const a = (i * tau) / 16,
       dx = Math.cos(a),
       dy = Math.sin(a);
-    add('plank', gild, 39 * dx, 39 * dy, 0, 10, 7, 7, 'metal', a);
-    add('disc', iron, 34 * dx, 34 * dy, 4, 1.12, 1.12, 2.7, 'metal');
-    add('disc', gild, 34 * dx, 34 * dy, 5.31, 0.66, 0.66, 0.46, 'metal');
-    if (i % 2 === 0) {
-      add('plank', bronze, 19 * dx, 19 * dy, 0, 29, 5.1, 5.5, 'metal', a);
-      add('plank', gild, 19 * dx, 19 * dy, 2.12, 28, 4.59, 2.18, 'metal', a);
-      add('plank', 0xa26435, 18.4 * dx, 18.4 * dy, 3.02, 16, 1.32, 0.82, 'metal', a);
-      add('disc', bronze, 7.8 * dx, 7.8 * dy, 6.56, 1, 1, 1.61, 'metal');
-    }
+    add('gearTooth', enamel, 0, 0, 0, 1, 1, 1, 'metal', a);
+    add('oilPort', enamel, 34 * dx, 34 * dy, 4.15, 1, 1, 1.62, 'metal', a);
+    const mid = a + tau / 32;
+    add('stud', iron, 34 * Math.cos(mid), 34 * Math.sin(mid), 3.94, 0.52, 0.52, 0.57, 'metal', mid);
+    if (i % 2 !== 0) continue;
+    add('gearSpoke', enamel, 0, 0, 0, 1, 1, 1, 'metal', a);
+    add('oilPort', enamel, 7.78 * dx, 7.78 * dy, 6.67, 0.809, 0.809, 1.23, 'metal', a);
+    for (const r of [12.4, 27.23])
+      add('stud', gild, r * dx, r * dy, 2.63, 0.49, 0.49, 0.59, 'metal', a);
   }
-  add('disc', gild, 0, 0, 2, 10, 10, 9, 'metal');
-  add('disc', iron, 0, 0, 6, 6, 6, 6, 'metal');
-  add('disc', bronze, 0, 0, 9, 4.27, 4.27, 1.88, 'metal');
   add('disc', amber, 0, 0, 10, 3, 3, 1, 'glow');
   add('disc', yellow, 0, 0, 10.43, 1.85, 1.85, 0.77, 'glow');
   const assembly = wheel.finish();
@@ -307,6 +151,7 @@ export function skyline(factory: Foundry) {
   solid(165, -116, -1016, 80, 23, 27);
   // Include the toothed wheel and axle in front of the central wall.
   solid(165, -73, -1097, 114, 106, 82);
+  solid(165, -87.5, -1138.4, 33, 75, 20.8);
   tower(factory, core, 165, -50, -1125, 21, 64, 1, true);
   for (const sign of [-1, 1]) {
     tower(factory, core, 165 + sign * 53, -125, -1107, 13, 121, 1, true);
@@ -314,9 +159,26 @@ export function skyline(factory: Foundry) {
     for (let j = 0; j < 3; j++) {
       const px = 165 + sign * (68 + j * 24);
       tower(factory, core, px, -125, -1166, 12, 121 - j * 18, 1, true);
-      add('box', red, px, -92, -1152, 8, 42, 1);
+      const level = -54 - 18 * j;
+      core.bar([px - 5.3, level, -1151], [px + 5.3, level, -1151], 0.33, bronze);
+      for (const s of [-1, 1]) {
+        core.bar([px + s * 4.3, level, -1156], [px + s * 4.3, level, -1151], 0.24, iron);
+        add('ball', gild, px + s * 5.31, level, -1151, 0.61, 0.59, 0.59, 'metal');
+      }
+      add('pennant', 0xfff1de, px, level, -1151, 1.83, 2.38, 1.43, 'paint');
+      add('wingedSun', 0xfff4ea, px - 0.16, level - 8.28, -1150.44, 1.76, 1.76, 1, 'metal');
     }
   }
+  function neighbourhood(street: District, x: number, y: number, z: number, r: number) {
+    const level = new LOD();
+    const details = street.finish();
+    level.position.set(x, y + r * 0.31, z);
+    details.position.copy(level.position).negate();
+    level.addLevel(details, 0);
+    level.addLevel(new Group(), Math.max(300, 3.8 * r), 0.12);
+    factory.details.add(level);
+  }
+  const mills = factory.district('Mill fittings');
   for (let i = 0; i < 58; i++) {
     const theta = i * 2.39996,
       radius = 72 + rand() * 75;
@@ -333,8 +195,10 @@ export function skyline(factory: Foundry) {
       24 + rand() * 67,
       Math.floor(rand() * 3),
       i % 4 === 0,
+      mills,
     );
   }
+  neighbourhood(mills, 165, -125, -1140, 126);
   island(terrain, factory, 165, -144, -942, 67);
   add('box', 0x523c33, 165, -139, -913, 61, 6, 67);
   add('box', iron, 165, -136.3, -913, 62, 1, 67, 'metal');
@@ -406,7 +270,8 @@ export function skyline(factory: Foundry) {
   tower(factory, core, 313, -176, -941, 17, 105, 1, true);
   tower(factory, core, 228, -176, -915, 15, 37, 2, true);
   island(terrain, factory, -123, -134, -1020, 75);
-  viaduct(factory, core, terrain, -58, 58, -1020);
+  bridge(factory, core, terrain, -58, 58, -1020);
+  const quay = factory.district('Western workshops');
   for (let i = 0; i < 13; i++) {
     const a = (i * tau) / 13;
     tower(
@@ -419,8 +284,10 @@ export function skyline(factory: Foundry) {
       31 + rand() * 51,
       i % 3,
       i % 4 === 0,
+      quay,
     );
   }
+  neighbourhood(quay, -123, -134, -1020, 93);
   const suburbs = factory.district('Outlying districts');
   for (const [x, y, z, r] of [
     [-260, -244, -650, 63],
@@ -433,7 +300,35 @@ export function skyline(factory: Foundry) {
     [73, -355, -687, 41],
   ] as const) {
     island(terrain, factory, x, y, z, r);
-    tower(factory, suburbs, x, y, z, r * 0.175, r * 0.79, 1, false);
+    const street = factory.district('Neighbourhood ironwork');
+    tower(factory, suburbs, x, y, z, r * 0.175, r * 0.79, 1, false, street);
+    const summit = terrain.isles[terrain.isles.length - 1];
+    // Lay an irregular ring of setts on the surveyed summit. The outer
+    // kerb breaks into short walks where it meets the garden.
+    if (summit) {
+      const n = 72;
+      for (let j = 0; j < n; j++) {
+        const a = (tau * j) / n;
+        const radius = r * (0.756 + 0.019 * Math.sin(5 * a));
+        const px = x + Math.sin(a) * radius,
+          pz = z + Math.cos(a) * radius;
+        const ground = summit.ground(px, pz);
+        if (ground === undefined || Math.abs(ground - y) > r * 0.035) continue;
+        street.add(
+          'flagstone',
+          j % 3 === 0 ? 0x865847 : 0x946951,
+          px,
+          ground + 0.093,
+          pz,
+          r * 0.065,
+          r * 0.061,
+          r * 0.06,
+          'paint',
+          0,
+          a,
+        );
+      }
+    }
     const n = Math.floor(11 + rand() * 9);
     for (let i = 0; i < n; i++) {
       const a = (i * tau) / n,
@@ -448,10 +343,14 @@ export function skyline(factory: Foundry) {
         r * (0.176 + rand() * 0.47),
         Math.floor(rand() * 3),
         false,
+        street,
       );
     }
+    // Only the nearest islands need individual caps and balcony brackets.
+    // Lower storeys and the roof silhouette remain in the long shot.
+    neighbourhood(street, x, y, z, r);
   }
-  viaduct(factory, suburbs, terrain, 4, 40, -687);
+  bridge(factory, suburbs, terrain, 4, 40, -687);
   const wheel = orrery(factory);
   const garden = gardens(terrain.isles, factory, terrain.materials);
   root.add(core.finish(), suburbs.finish(), wheel, garden.root);

@@ -3,6 +3,7 @@ import type { Settings } from '../core/settings';
 import type { instruments } from '../features/hud/instruments';
 import type { Player } from '../features/player/player';
 import type { AudioService } from './audio';
+import { menuMotion } from './menu-motion';
 
 export const byId = (id: string) => document.getElementById(id) as HTMLElement;
 export function controls(
@@ -13,27 +14,142 @@ export function controls(
   hud: ReturnType<typeof instruments>,
   changed: () => void,
   backend: string,
+  flight: { launch(action: 'accelerate' | 'interact' | 'tour'): void; reset(home: boolean): void },
 ) {
+  menuMotion(settings);
   let hide = new URLSearchParams(location.search).has('clean'),
     photo = false,
     drag = false;
   let startX = 0,
     startY = 0;
-  const pause = byId('pause');
-  const panel = (show: boolean) => {
-    pause.hidden = !show;
-    loop.paused = show;
-    audio.chime();
-    if (show) byId('resume').focus();
-    else byId('game').focus();
+  const pause = byId('pause'),
+    cover = byId('loading'),
+    loss = byId('loss');
+  const game = byId('game'),
+    instruments = byId('hud');
+  let title = true,
+    loaded = false,
+    menu = false,
+    lost = false;
+  const reveal = (el: HTMLElement, show: boolean) => {
+    if (show) el.hidden = false;
+    el.inert = !show;
   };
+  for (const screen of [cover, loss, pause]) {
+    screen.ontransitionend = (event) => {
+      if (event.target === screen && screen.inert) screen.hidden = true;
+    };
+  }
+  function notice(message: string) {
+    const el = byId('notice');
+    el.textContent = message;
+    for (const animation of el.getAnimations()) animation.cancel();
+    el.animate(
+      [{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.78 }, { opacity: 0 }],
+      1600,
+    );
+  }
+  const speaker = byId('sound');
+  let remembered = settings.masterVolume || 0.72;
+  let audible = false;
+  function soundIcon() {
+    const mute = !audible || !settings.masterVolume;
+    speaker.classList.toggle('muted', mute);
+    speaker.title = mute ? 'Enable sound' : 'Mute sound';
+    speaker.setAttribute('aria-label', speaker.title);
+  }
+  function unlock() {
+    audio.unlock();
+    audible = true;
+    soundIcon();
+  }
+  speaker.onclick = () => {
+    const mute = audible && settings.masterVolume > 0;
+    if (mute) remembered = settings.masterVolume;
+    settings.masterVolume = mute ? 0 : remembered;
+    unlock();
+    const volume = byId('volume').querySelector('input');
+    if (volume) {
+      volume.value = String(settings.masterVolume);
+      volume.style.setProperty('--level', `${settings.masterVolume * 100}%`);
+    }
+    changed();
+    if (!mute) audio.chime();
+  };
+  function fullscreen() {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else
+      void document.documentElement
+        .requestFullscreen()
+        .catch(() => notice('Fullscreen unavailable'));
+  }
+  byId('full').onclick = () => {
+    unlock();
+    audio.chime();
+    fullscreen();
+  };
+  function launch(action: 'accelerate' | 'tour' | 'interact') {
+    if (!loaded || !title || menu) return;
+    unlock();
+    title = loop.paused = false;
+    reveal(cover, false);
+    hud.enter();
+    flight.launch(action);
+    audio.chime('launch');
+    game.focus();
+  }
+  byId('start').onclick = () => launch('accelerate');
+  byId('scenic').onclick = () => launch('tour');
+  function reset(home: boolean) {
+    lost = menu = photo = drag = false;
+    byId('menu').inert = byId('tools').inert = false;
+    cover.style.pointerEvents = '';
+    reveal(pause, false);
+    reveal(loss, false);
+    title = loop.paused = home;
+    flight.reset(home);
+    reveal(cover, home);
+    byId(home ? 'start' : 'game').focus();
+    audio.chime(home ? 'select' : 'restart');
+  }
+  byId('home').onclick = byId('restart').onclick = () => reset(true);
+  byId('retry').onclick = () => reset(false);
+  const panel = (show: boolean) => {
+    menu = show;
+    if (show && !title) hud.press(3);
+    drag = false;
+    p.steerX = p.steerY = 0;
+    byId('paused').textContent = title ? 'Settings' : 'Flight Paused';
+    byId('resume').textContent = title ? 'Back' : 'Resume';
+    byId('restart').hidden = byId('photo').hidden = title;
+    byId('loading').style.pointerEvents = show ? 'none' : '';
+    byId('menu').inert = byId('tools').inert = show;
+    reveal(pause, show);
+    loop.paused = title || show;
+    audio.chime(show ? 'pause' : 'resume');
+    if (show) byId('resume').focus();
+    else byId(title ? 'settings' : 'game').focus();
+  };
+  byId('settings').onclick = () => {
+    unlock();
+    panel(true);
+  };
+  for (const button of document.querySelectorAll('button')) {
+    button.addEventListener('pointerenter', () => audio.chime('hover'));
+  }
+  pause.addEventListener('change', () => audio.chime());
+  pause.querySelector('summary')?.addEventListener('click', () => audio.chime());
   function togglePhoto() {
     if (photo) {
       photo = false;
+      hud.enter();
       loop.paused = false;
+      audio.chime('resume');
       return;
     }
-    panel(false);
+    if (menu) panel(false);
+    audio.chime('camera');
+    notice('Enter to save  ·  P to return');
     photo = true;
     loop.paused = true;
   }
@@ -44,31 +160,63 @@ export function controls(
     link.download = 'somewhere-in-the-clouds.png';
     link.href = canvas.toDataURL('image/png');
     link.click();
+    audio.chime('photo');
+    notice('Photo saved');
   }
   let requested = false;
   function key(e: KeyboardEvent) {
+    if (title || menu || p.dead || photo || !loaded) e.stopImmediatePropagation();
+    if (!loaded) return;
     if (e.repeat) return;
-    audio.unlock();
+    if (e.target !== speaker) unlock();
+    if (p.dead) return;
+    if (menu) {
+      if (e.code === 'Escape') panel(false);
+      return;
+    }
+    if (title) {
+      if (e.code === 'KeyW') launch('accelerate');
+      if (e.code === 'KeyT' && p.canTour) launch('tour');
+      if (e.code === 'KeyE') launch('interact');
+      if (e.code === 'KeyF') fullscreen();
+      if (e.code === 'Escape') panel(true);
+      if (e.code === 'ArrowDown' || e.code === 'ArrowUp') {
+        e.preventDefault();
+        const choices = [...cover.querySelectorAll<HTMLButtonElement>('nav button:not([hidden])')];
+        const i =
+          document.activeElement instanceof HTMLButtonElement
+            ? choices.indexOf(document.activeElement)
+            : -1;
+        choices[
+          (i + (e.code === 'ArrowDown' ? 1 : i < 0 ? 0 : -1) + choices.length) % choices.length
+        ]?.focus();
+        audio.chime('hover');
+      }
+      if ((e.code === 'Enter' || e.code === 'Space') && !(e.target instanceof HTMLButtonElement))
+        launch('accelerate');
+      return;
+    }
     if (photo) {
       if (e.code === 'KeyP' || e.code === 'Escape') togglePhoto();
       if (e.code === 'Enter') requested = true;
       return;
     }
     if (e.code === 'Escape') {
-      panel(!!pause.hidden);
+      panel(true);
       return;
     }
     if (loop.paused) return;
     if (e.code === 'KeyP') togglePhoto();
-    if (e.code === 'KeyH') hide = !hide;
-    if (e.code === 'KeyF') {
-      if (document.fullscreenElement) void document.exitFullscreen();
-      else void document.documentElement.requestFullscreen().catch(() => {});
+    if (e.code === 'KeyH') {
+      hide = !hide;
+      if (!hide) hud.enter();
+      audio.chime();
     }
+    if (e.code === 'KeyF') fullscreen();
   }
-  window.addEventListener('keydown', key);
-  const game = byId('game');
+  window.addEventListener('keydown', key, true);
   game.addEventListener('pointerdown', (e) => {
+    if (title || menu || p.dead) return;
     audio.unlock();
     if (photo) {
       requested = true;
@@ -90,6 +238,9 @@ export function controls(
     drag = true;
   });
   game.addEventListener('pointermove', (e) => {
+    const idx = hide || photo || drag ? -1 : hud.action(e.clientX, e.clientY);
+    if (hud.hover(idx) && idx >= 0) audio.chime('hover');
+    game.style.cursor = idx >= 0 ? 'pointer' : drag ? 'grabbing' : '';
     if (!drag) return;
     p.steerX = (e.clientX - startX) / 120;
     p.steerY = (startY - e.clientY) / 100;
@@ -102,7 +253,6 @@ export function controls(
     if (document.hidden && !loop.paused && p.active) panel(true);
   });
   byId('resume').onclick = () => panel(false);
-  byId('restart').onclick = () => location.reload();
   byId('photo').onclick = togglePhoto;
   function slider(
     section: string,
@@ -122,8 +272,19 @@ export function controls(
       step: String(step),
       value: String(settings[name]),
     });
+    function tick() {
+      const percent = ((input.valueAsNumber - lo) / (hi - lo)) * 100;
+      input.style.setProperty('--level', `${percent}%`);
+      input.title = hi === 1 ? `${Math.round(percent)}%` : input.value;
+    }
+    tick();
     input.oninput = () => {
+      tick();
       settings[name] = input.valueAsNumber;
+      if (name === 'masterVolume') {
+        remembered = settings.masterVolume || remembered;
+        soundIcon();
+      }
       changed();
     };
     label.append(input);
@@ -141,6 +302,7 @@ export function controls(
   reduced.checked = settings.reduced;
   reduced.onchange = () => {
     settings.reduced = reduced.checked;
+    document.body.classList.toggle('reduced', settings.reduced);
     changed();
   };
   const quality = byId('quality') as HTMLSelectElement;
@@ -158,12 +320,54 @@ export function controls(
       for (const item of data.required ?? [])
         byId('credits').append(document.createElement('br'), item.credit);
     });
-  return (camera: import('three/webgpu').PerspectiveCamera) => {
+  let lastConfirm = false;
+  function overlay(camera: import('three/webgpu').PerspectiveCamera) {
+    if (!loaded) return;
+    const pad = navigator.getGamepads?.()[0];
+    const confirm = Boolean(pad?.buttons[0]?.pressed);
+    if (confirm && !lastConfirm) {
+      if (lost) reset(false);
+      else if (title && !menu) launch('accelerate');
+    }
+    lastConfirm = confirm;
+    if (title) return;
+    if (p.deathTime >= 1.15 && !lost) {
+      lost = loop.paused = true;
+      byId('cause').textContent =
+        p.contactKind === 'aircraft'
+          ? 'Midair collision'
+          : p.contactKind === 'ground'
+            ? 'Hard landing'
+            : 'Airframe wrecked';
+      reveal(loss, true);
+      byId('retry').focus();
+    }
     if (requested) {
       snap();
       requested = false;
     }
-    byId('hud').hidden = hide || photo;
-    if (!hide && !photo) hud.draw(camera);
+    const faded = hide || photo || p.deathTime > 0.55;
+    instruments.classList.toggle('dim', faded);
+    if (!faded) hud.draw(camera);
+  }
+  return {
+    get title() {
+      return title;
+    },
+    overlay,
+    ready(skip: boolean, camera: import('three/webgpu').PerspectiveCamera) {
+      loaded = true;
+      title = loop.paused = !skip;
+      byId('progress').classList.add('done');
+      byId('progress').inert = true;
+      byId('menu').hidden = byId('tools').hidden = false;
+      byId('scenic').hidden = !p.canTour;
+      soundIcon();
+      if (skip) {
+        cover.hidden = true;
+        game.focus();
+        overlay(camera);
+      }
+    },
   };
 }

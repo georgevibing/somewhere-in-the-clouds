@@ -15,7 +15,6 @@ import {
 } from 'three/tsl';
 import {
   ACESFilmicToneMapping,
-  Layers,
   type MeshBasicNodeMaterial,
   PCFShadowMap,
   type PerspectiveCamera,
@@ -25,37 +24,51 @@ import {
 } from 'three/webgpu';
 import type { Settings } from '../core/settings';
 import { atmosphere } from './atmosphere';
+import type { CloudPixels } from './cloud-volume';
 import { skylight } from './skylight';
 
 const samples = [32, 56, 92, 126];
 const fallbackSteps = [18, 26, 39, 54];
-export async function createGfx(
-  canvas: HTMLCanvasElement,
-  forceWebGL: boolean,
-  capture: boolean,
-  settings: Settings,
-  scene: Scene,
-  camera: PerspectiveCamera,
-  steam: MeshBasicNodeMaterial,
-) {
-  const renderer = new WebGPURenderer({ canvas, antialias: true, forceWebGL });
+export async function initRenderer(canvas: HTMLCanvasElement, forceWebGL: boolean) {
+  // Only the final fullscreen composite renders to the canvas.
+  const renderer = new WebGPURenderer({ canvas, antialias: true, depth: false, forceWebGL });
   await renderer.init();
   const backend =
     'isWebGPUBackend' in renderer.backend && renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgl2';
   console.info(`[render] backend=${backend}${forceWebGL ? ' (forced)' : ''}`);
+  return { renderer, backend, canvas };
+}
+
+export function createGfx(
+  { renderer, backend, canvas }: Awaited<ReturnType<typeof initRenderer>>,
+  clouds: CloudPixels,
+  capture: boolean,
+  settings: Settings,
+  scene: Scene,
+  camera: PerspectiveCamera,
+  particles: Scene,
+  steam: MeshBasicNodeMaterial,
+  mist: MeshBasicNodeMaterial,
+  haze: MeshBasicNodeMaterial,
+) {
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.04;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   renderer.info.autoReset = false;
-  const sky = atmosphere();
+  const sky = atmosphere(clouds);
   const probe = skylight();
   scene.environment = probe;
   scene.environmentIntensity = 0.81;
   const pipeline = new RenderPipeline(renderer);
   const legacy = backend === 'webgl2';
-  const scenePass = pass(scene, camera, legacy ? { samples: 0 } : {});
+  // Postprocessing reads resolved color and scene depth, never raw MSAA color.
+  const scenePass = pass(
+    scene,
+    camera,
+    legacy ? { samples: 0 } : { storeMultisampledColorBuffer: false },
+  );
   const color = scenePass.getTextureNode();
   const light = bloom(color, 0.2, 0.52, 1.08);
   // Soften the finest details in the distant skyline. Keep the plane and
@@ -91,10 +104,7 @@ export async function createGfx(
   }
   const image = sky.composite(shaded, viewZ);
   // Keep translucent steam above the cloud march. Fade it against the opaque depth buffer.
-  const smokeLayers = new Layers();
-  smokeLayers.set(1);
-  const smokePass = pass(scene, camera, { samples: 0 });
-  smokePass.setLayers(smokeLayers);
+  const smokePass = pass(particles, camera, { samples: 0, depthBuffer: false });
   const z = perspectiveDepthToViewZ(
     scenePass.getTextureNode('depth').sample(screenUV).r,
     float(camera.near),
@@ -103,8 +113,16 @@ export async function createGfx(
   steam.opacityNode = smoothstep(-0.04, 0.19, positionView.z.sub(z)).mul(
     smoothstep(0.32, 1.72, positionView.z.negate()),
   );
+  haze.opacityNode = steam.opacityNode;
+  // The plume of spray is much larger than a puff of steam. Feather its
+  // intersection with the rock and let the sky take over in the distance.
+  mist.opacityNode = smoothstep(0, 4, positionView.z.sub(z))
+    .mul(smoothstep(1, 13, positionView.z.negate()))
+    .mul(smoothstep(130, 760, positionView.z.negate()).oneMinus());
   const fumes = smokePass.getTextureNode();
   pipeline.outputNode = image.mul(fumes.a.oneMinus()).add(fumes).add(light);
+  let width = 0,
+    height = 0;
   const resize = () => {
     if (gi) {
       gi.resolutionScale = [0.25, 0.36, 0.5, 0.5][settings.quality] ?? 0.5;
@@ -113,9 +131,16 @@ export async function createGfx(
     }
     const ratio = capture ? 1 : Math.min(devicePixelRatio || 1, 1.75);
     const scales = [0.58, 0.78, 1, 1];
-    renderer.setPixelRatio(ratio * (scales[settings.quality] ?? 1));
-    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
-    camera.aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
+    const density = ratio * (scales[settings.quality] ?? 1);
+    const { clientWidth, clientHeight } = canvas;
+    // A settings change and ResizeObserver can report the same dimensions.
+    // Reassigning the canvas size would clear a frame we just presented.
+    if (clientWidth === width && clientHeight === height && renderer.getPixelRatio() === density)
+      return;
+    width = clientWidth;
+    height = clientHeight;
+    renderer.setDrawingBufferSize(width, height, density);
+    camera.aspect = width / Math.max(1, height);
     camera.updateProjectionMatrix();
   };
   resize();

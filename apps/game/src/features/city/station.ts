@@ -1,94 +1,6 @@
-import {
-  amber,
-  bronze,
-  type District,
-  gild,
-  iron,
-  type Point,
-  red,
-  roof,
-  tau,
-  yellow,
-} from './foundry';
-
-export function gearHouse(site: District) {
-  const { add } = site;
-  add('plank', 0x9b4e3b, 165, -73, -1102, 112, 106, 38, 'brick');
-  add('disc', iron, 165, -74, -1081, 48, 48, 6, 'metal');
-  add('ring', bronze, 165, -74, -1079, 44, 44, 13, 'metal');
-  for (let i = 0; i < 48; i++) {
-    const a = (i * tau) / 48;
-    const dx = Math.cos(a),
-      dy = Math.sin(a);
-    add(
-      'box',
-      i % 3 === 0 ? gild : bronze,
-      165 + 45 * dx,
-      -74 + 45 * dy,
-      -1076,
-      3.7,
-      i % 3 === 0 ? 1.7 : 0.87,
-      2,
-      'metal',
-      a,
-    );
-    if (i % 2 === 0)
-      add(
-        'box',
-        i % 4 === 0 ? amber : 0x7f3621,
-        165 + 24 * dx,
-        -74 + 24 * dy,
-        -1077,
-        7,
-        1.13,
-        0.95,
-        'glow',
-        a,
-      );
-  }
-  for (const sign of [-1, 1]) {
-    const x = 165 + sign * 51;
-    add('gearPier', 0xffffff, x, 0, -1079, 1, 1, 1, 'metal');
-    for (const y of [-60.9, -111]) {
-      for (let j = -2; j <= 2; j++) {
-        const a = j * 0.59;
-        const r = y === -111 ? 5.49 : 5.66;
-        add(
-          'stud',
-          gild,
-          x + r * Math.sin(a),
-          y,
-          -1079 + r * Math.cos(a),
-          0.67,
-          0.67,
-          0.67,
-          'metal',
-        );
-      }
-    }
-    for (let i = 0; i < 5; i++) {
-      const radius = 40 - i * 7.5;
-      const bay = 165 + sign * radius;
-      add('arch', bronze, bay, -27, -1081, 5.3, 9.5, 7, 'metal');
-      add('surround', 0xb77b46, bay, -27, -1077.35, 3.68, 7.2, 5.7, 'metal');
-      add('key', 0xd69551, bay, -22.82, -1077.09, 1.38, 1.76, 1.46, 'metal');
-      add('pane', yellow, bay, -27, -1077.35, 3.68, 7.2, 1, 'glass');
-      add('sill', iron, bay, -31, -1078.15, 5.67, 1.13, 3.8, 'metal');
-      add('sill', gild, bay, -30.58, -1077, 5.81, 0.33, 1.79, 'metal');
-    }
-  }
-  add('plank', roof, 165, -18.47, -1101, 112, 4, 44, 'tile');
-  for (let i = -10; i <= 10; i++) {
-    const x = 165 + 5.22 * i;
-    add('box', bronze, x, -16.38, -1101, 0.64, 0.55, 44, 'metal');
-  }
-  add('gearCrest', 0xffffff, 165, -19, -1074.3, 1, 1, 1, 'metal');
-  add('disc', iron, 165, -15.42, -1075.05, 3.56, 3.56, 1.8, 'metal');
-  add('wingedSun', 0xffffff, 165, -15.42, -1074.17, 2.4, 2.4, 3, 'metal');
-  add('stud', gild, 165, -15.42, -1073.97, 1.3, 1.3, 1.27, 'metal');
-  add('sill', iron, 165, -119, -1081, 112, 4, 11, 'metal');
-  add('sill', bronze, 165, -117, -1081, 113, 2, 12, 'metal');
-}
+import { promenade, serviceYard } from './forecourt';
+import { bronze, type District, gild, iron, type Point, roof, yellow } from './foundry';
+import { trainShed } from './train-shed';
 
 // The western return faces the viaduct. Continue the clerestory and cornice
 // along the short walls so the hall also reads from a side approach.
@@ -98,7 +10,7 @@ function sideGallery(site: District, side: number) {
   const turn = (side * Math.PI) / 2;
   for (let i = 0; i < 5; i++) {
     const z = -1006 + i * -5;
-    add('arch', iron, wall + side * 0.41, -115, z, 4.25, 9.91, 1.06, 'metal', 0, turn);
+    add('surround', bronze, wall + side * 1.03, -115, z, 3.25, 8.5, 6.72, 'metal', 0, turn);
     add(
       'pane',
       i === 1 ? 0x894327 : 0xf59849,
@@ -112,13 +24,13 @@ function sideGallery(site: District, side: number) {
       0,
       turn,
     );
-    add('key', bronze, wall + side * 0.66, -110.51, z, 0.85, 1.22, 1.45, 'metal', 0, turn);
+    add('key', bronze, wall + side * 1.29, -110.51, z, 0.85, 1.22, 1.45, 'metal', 0, turn);
     add('corbel', bronze, wall + side * 0.58, -109.26, z, 1.2, 1.56, 1.81, 'metal', 0, turn);
   }
   add('sill', iron, wall + side * 0.47, -120.11, -1016.5, 2.38, 1.72, 27.1, 'metal');
   add('sill', bronze, wall + side * 0.74, -119.44, -1016.5, 2.36, 0.61, 27.3, 'metal');
-  add('box', bronze, wall + side * 0.84, -107.85, -1016.5, 1.99, 0.64, 29.61, 'metal');
-  add('box', gild, wall + side * 1.41, -106.99, -1016.5, 0.48, 0.23, 29.42, 'metal');
+  for (const z of [-1003.6, -1028.4])
+    add('stationColumn', 0xffffff, wall + side * 0.1, -107.39, z, 0.89, 0.74, 0.93, 'metal');
 }
 
 // The fan's iron ribs land on a continuous arch rail. Both entrances echo the
@@ -149,7 +61,6 @@ function passengerHall(site: District) {
   const { add, bar } = site;
   for (let i = 0; i < 8; i++) {
     const x = 130 + i * 10;
-    add('box', 0x94513d, x, -117, -1016, 10, 19, 27, 'brick');
     if (i === 3 || i === 4) continue;
     for (const sign of [-1, 1]) {
       const centre = x + sign * 2.08;
@@ -172,24 +83,45 @@ function passengerHall(site: District) {
     add('stationColumn', 0xffffff, post, -107.68, -1001.84, 0.93, 0.735, 0.95, 'metal');
     const tall = i === 0 || i === 7;
     const h = tall ? 15.51 : 6.42;
-    const radius = tall ? 6.4 : 5.12;
-    add(tall ? 'steeple' : 'observatory', roof, x, -106.5, -1013, radius, h, 8.43, 'tile');
-    add(tall ? 'spireSeams' : 'domeSeams', bronze, x, -106.5, -1013, radius, h, 8.43, 'metal');
-    add('cone', gild, x, -104.73 + h, -1013, 0.733, 3.92, 0.733, 'metal');
-    add('rod', bronze, x, -106.52 + h, -1013, 1.07, 0.76, 1.07, 'metal');
+    const radius = tall ? 5.27 : 4.49;
+    const rise = tall ? 12.96 : h;
+    const y = -103.52;
+    add('cupolaDrum', 0xfff8ef, x, y, -1015, radius, 1, 6.76, 'metal');
+    add(tall ? 'steeple' : 'observatory', roof, x, y, -1015, radius, rise, 6.76, 'tile');
+    add(tall ? 'spireSeams' : 'domeSeams', bronze, x, y, -1015, radius, rise, 6.76, 'metal');
+    add('acorn', 0xfff6e8, x, y + rise, -1015, 5.64, tall ? 8.21 : 5.76, 5.64, 'metal');
+    for (const direction of [-1, 1]) {
+      const z = -1015 + direction * (tall ? 4.38 : 6.49);
+      const turn = direction === 1 ? 0 : Math.PI;
+      const frame = tall ? 'steepleDormer' : 'copperDormer';
+      const scale = tall ? 7.2 : 5.43;
+      const level = y + (tall ? 3.14 : 2.06);
+      add(frame, 0xfff9f2, x, level, z, scale, scale, 7, 'metal', 0, turn);
+      add('pane', 0xff914a, x, level, z, 0.207 * scale, 0.262 * scale, 1, 'glass', 0, turn);
+    }
     // A row of corbels carries the copper gutter past each capital.
     for (let j = -1; j <= 1; j++)
       add('corbel', 0xaa7442, x + 3.68 * j, -109.59, -1001.54, 1.1, 1.85, 2.77, 'metal');
   }
-  add('plank', iron, 165, -107, -1016, 83, 2, 30, 'metal');
-  add('box', bronze, 165, -107.85, -1001, 83.3, 0.64, 2.08, 'metal');
-  add('box', roof, 165, -106.48, -1001.37, 83.1, 1.61, 2.81, 'tile');
-  add('box', gild, 165, -106.99, -999.98, 83.6, 0.23, 0.42, 'metal');
+  add('hallWall', 0x96513c, 165, -107.36, -1016, 1, 1, 1, 'brick');
+  add('hallGutter', 0xffffff, 165, -107.36, -1016, 1, 1, 1, 'metal');
+  for (const sign of [-1, 1]) {
+    const x = 165 + sign * 25.39;
+    add('wingCopper', 0x398084, x, -107.25, -1016, 1, 1, 1, 'tile');
+    add('wingFold', 0xfff3e7, x, -107.25, -1016, 1, 1, 1, 'metal');
+    const end = x + sign * 15.55;
+    const turn = (sign * Math.PI) / 2;
+    add('wingVent', 0xfff3e7, end, -107.25, -1016, 1, 1, 1, 'metal', 0, turn);
+    add('disc', iron, end + 0.33 * sign, -105.64, -1016, 1.74, 1.74, 0.87, 'metal', 0, turn);
+    add('ring', bronze, end + 0.79 * sign, -105.64, -1016, 1.67, 1.67, 1.56, 'metal', 0, turn);
+    add('wingedSun', 0xfff5ec, end + 0.79 * sign, -105.64, -1016, 1, 1, 1, 'metal', 0, turn);
+    add('stud', gild, end + 0.97 * sign, -105.64, -1016, 0.41, 0.41, 0.51, 'metal', 0, turn);
+  }
   add('sill', iron, 165, -120.11, -1001.87, 82.4, 1.72, 2.83, 'metal');
   add('sill', bronze, 165, -119.44, -1001.65, 82.9, 0.61, 3.18, 'metal');
 
   // A glazed train shed with a vaulted roof behind the front gable.
-  add('disc', roof, 165, -111.88, -1016.66, 10.79, 10.11, 29.16, 'tile');
+  trainShed(site);
   add('arch', iron, 165, -114, -1002, 22, 25, 5, 'metal');
   add('surround', 0x9c5e39, 165, -114, -998.35, 17.4, 21.21, 6.1, 'metal');
   add('pane', 0xffab49, 165, -114, -998.35, 17.4, 21.21, 1, 'glass');
@@ -219,13 +151,12 @@ function passengerHall(site: District) {
     add('cupola', roof, x, -104.52, -998, 2.667, 3.17, 2.667, 'tile');
     add('rod', bronze, x, -105, -998, 2.375, 1.217, 2.375, 'metal');
     add('rod', bronze, x, -116, -998, 1.731, 0.91, 1.731, 'metal');
-    add('plank', red, x, -113, -996.39, 3.915, 14.51, 0.42);
-    add('disc', gild, x, -111, -996.13, 1.45, 1.45, 0.42, 'metal');
-    add('disc', bronze, x, -111, -995.87, 0.817, 0.817, 0.4, 'metal');
-    add('disc', iron, x, -111, -995.66, 0.59, 0.59, 0.28, 'metal');
-    add('box', gild, x, -111, -995.53, 0.56, 0.56, 0.15, 'metal', Math.PI / 4);
-    for (const edge of [-1, 1])
-      add('box', bronze, x + edge * 1.55, -113, -996.17, 0.13, 13.66, 0.21, 'metal');
+    add('pennant', 0xfff4e3, x, -105.8, -996.16, 0.86, 1.65, 0.68, 'paint');
+    bar([x - 2.17, -105.8, -996.09], [x + 2.17, -105.8, -996.09], 0.13, bronze);
+    for (const s of [-1, 1])
+      add('ball', gild, x + s * 2.15, -105.8, -996.09, 0.24, 0.23, 0.24, 'metal');
+    add('wingedSun', 0xfff6e8, x, -111.93, -995.89, 0.94, 0.94, 1.04, 'metal');
+    add('stud', gild, x, -111.93, -995.79, 0.32, 0.32, 0.28, 'metal');
     bar(
       [x - side, -120.39, -997.4],
       [165 + side * 9.17, -115.63, -992.28],
@@ -236,18 +167,8 @@ function passengerHall(site: District) {
     );
     add('doorPanel', 0xffffff, 165 + side * 4.25, -119.44, -996.31, 3.8, 3.16, 1.4, 'metal');
   }
-  for (let i = 0; i < 6; i++)
-    add(
-      'plank',
-      0x7d6757,
-      165,
-      -125.16 - i * 0.77,
-      -996 + i * 1.31,
-      24 + 1.6 * i,
-      1.57,
-      2.68,
-      'brick',
-    );
+  promenade(site);
+  serviceYard(site);
 }
 
 // The retaining wall bows toward the pilot. Place each sash and its ledges
