@@ -343,6 +343,8 @@
   .shade {
     background: radial-gradient(ellipse at center, #072c3cd6, #04121aef);
     backdrop-filter: blur(7px);
+    padding-bottom: 24px;
+    overflow: auto;
   }
   /* The pause sheet covers other text. Seat its backing before the two
      columns open so the title never competes with the control labels. */
@@ -438,7 +440,7 @@
   }
   article {
     width: min(52em, 94vw);
-    max-height: 94vh;
+    max-height: min(94vh, 100vh - 54px);
     overflow: auto;
     background: linear-gradient(134deg, #204251, #0a2330 73%);
     border: 4px double #efc281;
@@ -464,7 +466,7 @@
   }
   label,
   article section div,
-  footer {
+  article footer {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -549,16 +551,16 @@
     border-radius: 0.3em;
     border: 1px solid #ddaf6b;
   }
-  footer {
+  article footer {
     margin-top: 0.7em;
     border-top: 1px solid #c193564f;
     padding-top: 0.9em;
     justify-content: center;
   }
-  footer > :is(.plate, .link) {
+  article footer > :is(.plate, .link) {
     flex: 1;
   }
-  footer .plate {
+  article footer .plate {
     font-size: 1.07em;
     max-width: 16em;
   }
@@ -600,6 +602,36 @@
     font: 11px system-ui;
     color: #eee7cf;
     text-shadow: 0 1px 3px #000;
+  }
+  #creator {
+    position: fixed;
+    z-index: 4;
+    bottom: max(4px, env(safe-area-inset-bottom));
+    left: 50%;
+    translate: -50% 0;
+    font-size: clamp(12px, 1.4vh, 16px);
+    white-space: nowrap;
+    text-shadow:
+      0 1px 3px #001017,
+      0 0 6px #001017;
+  }
+  #creator a {
+    display: block;
+    padding: 0.45em 0.7em;
+    color: #ffefd7;
+    text-decoration: none;
+    border-radius: 0.5em;
+    background: #05192387;
+  }
+  #creator a:is(:hover, :focus-visible) {
+    background: #051923d9;
+  }
+  #creator a:is(:hover, :focus-visible) strong {
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+  }
+  #creator a:focus-visible {
+    outline: 2px solid #ffdb97;
   }
   #notice {
     position: fixed;

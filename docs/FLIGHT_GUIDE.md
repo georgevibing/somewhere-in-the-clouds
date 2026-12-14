@@ -1,5 +1,7 @@
 # Flight and development guide
 
+[Play on GitHub Pages](https://georgevibing.github.io/somewhere-in-the-clouds/) in a desktop browser. For local development, follow the setup below.
+
 ## Start a flight
 
 Install Git with Git LFS, Python 3.8+, Node.js 22.12+ and pnpm 12.29.0. Run `git lfs install` before cloning. If you already cloned without LFS, install it and run `git lfs pull` from the repository root.
@@ -51,6 +53,8 @@ Follow the top compass and gold marker. The chart rotates with the aircraft. Slo
 ```
 
 Serve the full contents of `apps/game/dist/` over HTTPS, including `LICENSE.txt`, `credits.json` and `licenses/`. Relative URLs support a subdirectory. The build includes [the project and third-party notices](ASSET_PIPELINE.md#licensing) and strips development tools.
+
+To publish a new version, push the reviewed changes to `main` and run `gh workflow run pages.yml --ref main`. The [Pages workflow](../.github/workflows/pages.yml) downloads Git LFS assets and publishes only the production build. It runs on demand, independently of CI.
 
 Run `./dev gate` locally to check lint, unit tests, the production build, browser smoke tests and asset registration. The [CI job](../.github/workflows/ci.yml) runs only in public repositories with the workflow enabled.
 

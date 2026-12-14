@@ -2,7 +2,7 @@
 
 Pilot a steam courier through a miniature world of floating islands in this single-player flight sim for desktop browsers.
 
-Follow [@georgevibing](https://x.com/georgevibing) on X for development updates.
+**[Play in your browser](https://georgevibing.github.io/somewhere-in-the-clouds/)** · Press **W** to fly or **T** for the scenic route.
 
 ![A red steam courier at Old Quay, with a passenger airship crossing the sunset above Brasswick](docs/screenshots/old-quay.webp)
 
@@ -39,3 +39,7 @@ The game builds the aircraft, city and weather in TypeScript with Three.js. It u
 ## License
 
 The game code and original assets use the [MIT license](LICENSE). See [licensing details](docs/ASSET_PIPELINE.md#licensing) for Three.js, the Fraunces font, the Blender script and the AI-generated artwork.
+
+---
+
+[Follow @georgevibing on X for more](https://x.com/georgevibing)

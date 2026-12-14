@@ -20,6 +20,8 @@ export function controls(
   let hide = new URLSearchParams(location.search).has('clean'),
     photo = false,
     drag = false;
+  // Keep clean captures free of overlays. Photo exports already use only the 3D canvas.
+  byId('creator').hidden = hide;
   let startX = 0,
     startY = 0;
   const pause = byId('pause'),
@@ -165,6 +167,10 @@ export function controls(
   }
   let requested = false;
   function key(e: KeyboardEvent) {
+    if (e.target instanceof HTMLAnchorElement && e.code === 'Enter') {
+      e.stopImmediatePropagation();
+      return;
+    }
     if (title || menu || p.dead || photo || !loaded) e.stopImmediatePropagation();
     if (!loaded) return;
     if (e.repeat) return;

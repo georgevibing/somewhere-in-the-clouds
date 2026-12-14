@@ -47,6 +47,7 @@ export function instruments(
   let layout = 0,
     width = 0,
     height = 0,
+    hintY = 0,
     scale = 1;
   function resize() {
     const ratio = Math.min(2, devicePixelRatio);
@@ -59,6 +60,8 @@ export function instruments(
     scale = next;
     width = canvas.width / scale;
     height = canvas.height / scale;
+    // Reserve room for the HTML footer even at the smallest instrument setting.
+    hintY = height - Math.max(46, (42 * ratio) / scale);
     layout++;
   }
   resize();
@@ -695,7 +698,7 @@ export function instruments(
       const open = settings.reduced ? 1 : settle(elapsed / 0.29);
       const close = settings.reduced ? 0 : Math.max(0, 1 - ttl / 0.25) ** 2;
       c.globalAlpha = Math.min(1, elapsed * 14, ttl * 5);
-      local(width / 2, height - 95 + 32 * (1 - open) + 60 * close, 0, () => {
+      local(width / 2, hintY - 61 + 20 * (1 - open) + 18 * close, 0, () => {
         const w = Math.max(216, message.length * 12 + 82);
         c.scale(0.72 + 0.28 * open - 0.22 * close, 0.64 + 0.36 * open - 0.3 * close);
         box(-w / 2, -24, w, 48, 22, '#0c222eee', accent, 1.7);
@@ -923,7 +926,7 @@ export function instruments(
       label(
         'A D   Turn     ·     ↑ ↓   Climb / dive     ·     Space   Boost     ·     E   Autopilot',
         width / 2,
-        height - 34,
+        hintY,
         18,
       );
       shadow(false);
@@ -942,7 +945,7 @@ export function instruments(
                 ? 'W   Fly     ·     E   Autopilot     ·     T   Scenic flight     ·     Esc   Controls'
                 : 'W   Fly     ·     E   Autopilot     ·     Esc   Controls';
       shadow();
-      label(hint, width / 2, height - 34, 18);
+      label(hint, width / 2, hintY, 18);
       shadow(false);
     }
   }

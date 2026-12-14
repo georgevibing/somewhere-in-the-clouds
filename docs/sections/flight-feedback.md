@@ -44,6 +44,8 @@ resume and mute the master volume to check for leaks in the mix.
 
 ## Interface motion
 
+At loading, the main menu, settings, flight at 1 s, pause, flight loss at 9.9 s and docking at 14.45 s, check the creator link at the bottom of the screen. The handle should stay readable below the flight hints and clear of every button. Enter on the link opens X in a new tab without starting a flight or saving a photo. Photo exports and clean development captures omit the footer.
+
 The courier carries the same wing motif on the title and the delivery seal.
 The seal pins in place, opens its wings and catches a glint on the last bell.
 The compass, map, portrait, gauges and action keys arrive from their own

@@ -108,6 +108,7 @@ test('a fatal strike waits for a decision, then restores a safe flight', async (
   await expect(page.locator('#loss')).toBeHidden();
   await advance(11);
   await expect(page.locator('#retry')).toBeFocused();
+  await expect(page.locator('#creator a')).toBeVisible();
   expect((await waitReady(page)).health).toBe(0);
   await page.keyboard.press('Enter');
   await advance(11.25);
