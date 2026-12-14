@@ -16,6 +16,7 @@ import {
 import {
   ACESFilmicToneMapping,
   type MeshBasicNodeMaterial,
+  type Node,
   PCFShadowMap,
   type PerspectiveCamera,
   RenderPipeline,
@@ -25,10 +26,9 @@ import {
 import type { Settings } from '../core/settings';
 import { atmosphere } from './atmosphere';
 import type { CloudPixels } from './cloud-volume';
+import { drawingRatio, FrameBudget } from './frame-budget';
 import { skylight } from './skylight';
 
-const samples = [32, 56, 92, 126];
-const fallbackSteps = [18, 26, 39, 54];
 export async function initRenderer(canvas: HTMLCanvasElement, forceWebGL: boolean) {
   // Only the final fullscreen composite renders to the canvas.
   const renderer = new WebGPURenderer({ canvas, antialias: true, depth: false, forceWebGL });
@@ -63,6 +63,8 @@ export function createGfx(
   scene.environmentIntensity = 0.81;
   const pipeline = new RenderPipeline(renderer);
   const legacy = backend === 'webgl2';
+  const budget = new FrameBudget();
+  budget.select(settings.quality);
   // Postprocessing reads resolved color and scene depth, never raw MSAA color.
   const scenePass = pass(
     scene,
@@ -102,14 +104,12 @@ export function createGfx(
     const occlusion = mix(vec3(0.22, 0.19, 0.2), vec3(1), visibility);
     shaded = vec4(base.rgb.mul(occlusion).add(bounce.mul(base.rgb.add(0.055)).mul(base.a)), base.a);
   }
-  const image = sky.composite(shaded, viewZ);
+  const viewAt = (uv: Node<'vec2'>) =>
+    perspectiveDepthToViewZ(depth.sample(uv).r, float(camera.near), float(camera.far));
+  const { output: image, clouds: weather } = sky.composite(shaded, viewZ, viewAt);
   // Keep translucent steam above the cloud march. Fade it against the opaque depth buffer.
   const smokePass = pass(particles, camera, { samples: 0, depthBuffer: false });
-  const z = perspectiveDepthToViewZ(
-    scenePass.getTextureNode('depth').sample(screenUV).r,
-    float(camera.near),
-    float(camera.far),
-  );
+  const z = viewAt(screenUV);
   steam.opacityNode = smoothstep(-0.04, 0.19, positionView.z.sub(z)).mul(
     smoothstep(0.32, 1.72, positionView.z.negate()),
   );
@@ -122,23 +122,28 @@ export function createGfx(
   const fumes = smokePass.getTextureNode();
   pipeline.outputNode = image.mul(fumes.a.oneMinus()).add(fumes).add(light);
   let width = 0,
-    height = 0;
+    height = 0,
+    dirty = true;
   const resize = () => {
+    const level = budget.level;
     if (gi) {
-      gi.resolutionScale = [0.25, 0.36, 0.5, 0.5][settings.quality] ?? 0.5;
-      gi.sliceCount.value = settings.quality > 1 ? 3 : 2;
-      gi.stepCount.value = [3, 4, 6, 8][settings.quality] ?? 6;
+      gi.resolutionScale = level.gi;
+      gi.sliceCount.value = level.slices;
+      gi.stepCount.value = level.steps;
     }
-    const ratio = capture ? 1 : Math.min(devicePixelRatio || 1, 1.75);
-    const scales = [0.58, 0.78, 1, 1];
-    const density = ratio * (scales[settings.quality] ?? 1);
+    light.setResolutionScale(level.gi);
     const { clientWidth, clientHeight } = canvas;
+    if (!clientWidth || !clientHeight) return;
+    const density = capture
+      ? 1
+      : drawingRatio(level, clientWidth, clientHeight, devicePixelRatio || 1);
     // A settings change and ResizeObserver can report the same dimensions.
     // Reassigning the canvas size would clear a frame we just presented.
     if (clientWidth === width && clientHeight === height && renderer.getPixelRatio() === density)
       return;
     width = clientWidth;
     height = clientHeight;
+    dirty = true;
     renderer.setDrawingBufferSize(width, height, density);
     camera.aspect = width / Math.max(1, height);
     camera.updateProjectionMatrix();
@@ -146,6 +151,7 @@ export function createGfx(
   resize();
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
+  window.addEventListener('resize', resize);
   return {
     renderer,
     backend,
@@ -164,15 +170,29 @@ export function createGfx(
         requestAnimationFrame(() => requestAnimationFrame(() => ready())),
       );
     },
-    resize,
+    get dirty() {
+      return dirty;
+    },
+    qualityChanged() {
+      budget.select(settings.quality);
+      resize();
+      dirty = true;
+    },
+    sample(seconds: number) {
+      if (budget.sample(seconds)) resize();
+    },
     render(t: number) {
-      sky.update(camera, t, (legacy ? fallbackSteps : samples)[settings.quality] ?? 92);
+      const level = budget.level;
+      sky.update(camera, t, legacy ? level.fallback : level.sky);
       renderer.info.reset();
       pipeline.render();
+      dirty = false;
     },
     dispose() {
       observer.disconnect();
+      window.removeEventListener('resize', resize);
       sky.dispose();
+      weather.dispose();
       scene.environment = null;
       probe.dispose();
       gi?.dispose();

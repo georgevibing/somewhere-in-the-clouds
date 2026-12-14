@@ -48,11 +48,14 @@ function finishTrim(factory: Foundry, trim: Trim, x: number, y: number, z: numbe
   levels.position.set(x, y, z);
   const close = trim.near.finish();
   const far = trim.far.finish();
+  // The tower casts the continuous shadow beneath either set of fittings.
+  // Keep the intricate raised profiles out of the second geometry pass.
+  for (const fitting of close.children) fitting.castShadow = false;
   // District instances are placed in world coordinates.
   close.position.copy(levels.position).negate();
   far.position.copy(close.position);
   levels.addLevel(close, 0);
-  levels.addLevel(far, Math.min(205, r * 13.5), 0.1);
+  levels.addLevel(far, Math.min(120, r * 9), 0.1);
   factory.details.add(levels);
 }
 
@@ -586,7 +589,7 @@ export function tower(
   const close = hero && z > -960 && z < -860;
   const trim: Trim =
     close && factory.hasIronwork
-      ? { near: factory.district('Tower castings'), far: factory.district('Distant trim') }
+      ? { near: factory.district('Tower castings'), far: factory.district('Distant trim', 610) }
       : { far: site };
   if (hero) {
     add('cornice', 0x895440, x, top, z, r, r, r, 'metal');

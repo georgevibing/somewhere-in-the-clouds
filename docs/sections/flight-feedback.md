@@ -20,6 +20,14 @@ Use [the feedback capture tool](../../apps/game/tools/README.md#flight-feedback)
 | fatal | Hold W on approach and boost from 4. Compare 8.6, 8.8, 9.5 and 9.9. Choose Retry and check the crossfade and restored craft |
 | dock | Press E on approach. Check 5, 11 and 13. Watch the badge deploy from 13.15 to 14.45. Press W at 15 and check prop wash over the planks from 16.75 through 17.4 |
 
+For frame pacing, compare assisted departure at 0, 2, 7 and 22 seconds
+and approach at 5, 11 and 14 seconds at 1440 × 900. Check the outline
+of each wing against the clouds, the illuminated windows, the landing ring
+and the rotating chart. In a separate live run at 1728 × 1117 and DPR 2,
+open Settings, launch and pause. Once paused, the scene draw count should
+stay at zero until a view change or photo export. Check that the first
+resume frame continues from the paused pose.
+
 Keep the pilot leaning into the controls. React to acceleration over the first
 12 frames, let the scarf follow and ease out as pressure drops. On contact,
 light the near side immediately, let the pilot duck over frames 1–6, overshoot

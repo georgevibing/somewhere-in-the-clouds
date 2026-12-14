@@ -28,7 +28,7 @@ export async function buildScene(
   const scene = new Scene();
   const camera = new PerspectiveCamera(48, 16 / 9, 0.16, 5100);
   const ship = createAircraft();
-  const city = createCity(ironwork);
+  const city = createCity(ironwork, camera.position);
   const traffic = createTraffic(await cloth);
   const player = new Player(city.boxes, traffic.bodies);
   const plume = steam(ship.root, traffic.smoke, city.smoke);

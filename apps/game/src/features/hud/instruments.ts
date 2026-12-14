@@ -9,6 +9,7 @@ const gold = '#ecc37c',
   tau = Math.PI * 2;
 const brass = ['#ffdf97', '#a06d38', '#573522', '#d29a55', '#6c4026', '#dfb373'];
 const enamel = ['#392d29', '#181921', '#2d2726'];
+const HUD_PIXELS = 2560 * 1440;
 type Paint = string | CanvasGradient | CanvasPattern;
 
 /** All measurements in design pixels. Preserve the edge anchors at wider aspect ratios. */
@@ -48,15 +49,20 @@ export function instruments(
     width = 0,
     height = 0,
     hintY = 0,
+    density = 0,
     scale = 1;
   function resize() {
-    const ratio = Math.min(2, devicePixelRatio);
-    const w = Math.floor(innerWidth * ratio);
-    const h = Math.floor(innerHeight * ratio);
+    // Keep fine text independent of 3D resolution, but bound the full-screen
+    // transparent surface that must be cleared and composited on Retina displays.
+    const budget = Math.sqrt(HUD_PIXELS / Math.max(1, innerWidth * innerHeight));
+    const ratio = Math.min(2, devicePixelRatio, Math.max(1, budget));
+    const w = Math.max(1, Math.floor(innerWidth * ratio));
+    const h = Math.max(1, Math.floor(innerHeight * ratio));
     const next = Math.min(w / 1672, h / 941) * settings.hudScale;
-    if (layout && canvas.width === w && canvas.height === h && scale === next) return;
-    canvas.width = w;
-    canvas.height = h;
+    if (density === ratio && canvas.width === w && canvas.height === h && scale === next) return;
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    density = ratio;
     scale = next;
     width = canvas.width / scale;
     height = canvas.height / scale;
@@ -68,31 +74,35 @@ export function instruments(
   // Rasterize the engraved parts once per layout. Crop on whole device pixels so the
   // cached artwork and the live needles share the same subpixel alignment at any scale.
   function panel<T extends unknown[]>(
-    left: number | 'right',
-    top: number | 'bottom',
+    left: number | 'right' | 'center',
+    top: number | 'bottom' | 'hint',
     w: number,
     h: number,
     paint: (...args: T) => void,
+    detail = 1,
   ) {
     const art = document.createElement('canvas');
+    const layer = art.getContext('2d');
+    if (!layer) throw new Error('No instrument panel context');
     let revision = -1,
       previous: T,
       x = 0,
       y = 0;
     return (...args: T) => {
+      const pixels = scale * detail;
       if (revision !== layout || args.some((value, i) => value !== previous[i])) {
         if (revision !== layout) {
-          x = Math.floor((left === 'right' ? width - w : left) * scale);
-          y = Math.floor((top === 'bottom' ? height - h : top) * scale);
-          art.width = Math.ceil(w * scale) + 1;
-          art.height = Math.ceil(h * scale) + 1;
+          const anchor = left === 'right' ? width - w : left === 'center' ? (width - w) / 2 : left;
+          x = Math.floor(anchor * pixels);
+          const row = top === 'bottom' ? height - h : top === 'hint' ? hintY - h / 2 : top;
+          y = Math.floor(row * pixels);
+          art.width = Math.ceil(w * pixels) + 1;
+          art.height = Math.ceil(h * pixels) + 1;
         }
-        const layer = art.getContext('2d');
-        if (!layer) throw new Error('No instrument panel context');
         const screen = c;
         c = layer;
         c.reset();
-        c.setTransform(scale, 0, 0, scale, -x, -y);
+        c.setTransform(pixels, 0, 0, pixels, -x, -y);
         c.lineJoin = c.lineCap = 'round';
         paint(...args);
         c = screen;
@@ -100,7 +110,7 @@ export function instruments(
         previous = args;
       }
       // Preserve the live pivot transform even for pre-rasterised brasswork.
-      c.drawImage(art, x / scale, y / scale, art.width / scale, art.height / scale);
+      c.drawImage(art, x / pixels, y / pixels, art.width / pixels, art.height / pixels);
     };
   }
   function slide(
@@ -170,8 +180,8 @@ export function instruments(
     c.ellipse(x, y, w, h, 0, 0, tau);
     finish(fill, stroke, thick);
   }
-  function path(d: string, fill: Paint, stroke: Paint = '', thick = 1) {
-    const shape = new Path2D(d);
+  function path(d: string | Path2D, fill: Paint, stroke: Paint = '', thick = 1) {
+    const shape = typeof d === 'string' ? new Path2D(d) : d;
     c.fillStyle = fill;
     c.fill(shape);
     if (stroke) {
@@ -325,43 +335,61 @@ export function instruments(
       bolt(-64, 52, 8);
     });
   });
+  const needle = new Path2D('M -12 -4 L 53 0 L -12 4 Z');
+  const metres = new Intl.NumberFormat('en-US');
   function gauges() {
     gaugeFace();
     local(100, height - 83, 0, () => {
-      label(`${Math.round(1542 + p.pos.y).toLocaleString('en-US')} m`, 167, 16, 24);
+      label(`${metres.format(Math.round(1542 + p.pos.y))} m`, 167, 16, 24);
       local(0, 0, 0.81 * Math.PI + Math.min(1, (p.speed * 3.6) / 225) * Math.PI * 1.38, () => {
-        path(
-          'M -12 -4 L 53 0 L -12 4 Z',
-          grad(-4, 8, ['#ffe8ad', '#d09955', '#6c4026']),
-          '#2d160f',
-          1.6,
-        );
+        path(needle, grad(-4, 8, ['#ffe8ad', '#d09955', '#6c4026']), '#2d160f', 1.6);
       });
       bolt(0, 0, 9);
       label(String(Math.round(p.velocity.length() * 3.6)), 0, 25, 30);
     });
     gaugeTrim();
   }
-  function compass() {
+  // Slide one engraved strip behind the lubber line. A full turn spans
+  // 820 units plus another 228 at each end for the visible half-width.
+  const compassStrip = panel('center', 0, 1320, 60, () => {
     const x = width / 2;
-    const range = p.destination.distanceTo(p.pos);
-    const delta = wrap(bearing(p.destination.x - p.pos.x, p.destination.z - p.pos.z) - p.heading);
     const names = ['N', 'E', 'S', 'W'];
     shadow();
-    line(x - 228, 37, x + 228, 37, '#e7c791', 1.9);
-    for (let i = -20; i <= 20; i++) {
-      const offset = i * 41 - (p.heading * 205) / (Math.PI / 2);
-      if (Math.abs(offset) > 220) continue;
+    for (let i = -15; i <= 15; i++) {
+      const offset = i * 41;
       if (i % 5 === 0) label(names[(i / 5 + 4) % 4] ?? '', x + offset, 18, 24);
       line(x + offset, 33, x + offset, 40, gold, i % 5 === 0 ? 3 : 1.75);
     }
+  });
+  const compassFace = panel('center', 0, 480, 60, () => {
+    const x = width / 2;
+    shadow();
+    line(x - 228, 37, x + 228, 37, '#e7c791', 1.9);
     path(`M${x - 6} 29 l6 6 6 -6 Z`, gold);
+  });
+  function compass() {
+    const x = width / 2;
+    compassFace();
+    // Clip halfway between ticks so the end of the strip never cuts a letter.
+    const heading = (p.heading * 10) / Math.PI;
+    const first = Math.ceil(heading - 220 / 41);
+    const last = Math.floor(heading + 220 / 41);
+    c.save();
+    c.translate(-heading * 41, 0);
+    c.beginPath();
+    c.rect(x + (first - 0.5) * 41, 0, (last - first + 1) * 41, 60);
+    c.clip();
+    compassStrip();
+    c.restore();
     if (!p.cleared) {
+      const range = p.destination.distanceTo(p.pos);
+      const delta = wrap(bearing(p.destination.x - p.pos.x, p.destination.z - p.pos.z) - p.heading);
       const mx = x + Math.max(-224, Math.min(224, (delta * 205) / (Math.PI / 2)));
+      shadow();
       diamond(mx, 37, 0.9);
       label(range > 999 ? `${(range / 1000).toFixed(1)} km` : `${Math.round(range)} m`, mx, 63, 21);
+      shadow(false);
     }
-    shadow(false);
   }
   function clipMap() {
     c.beginPath();
@@ -394,13 +422,16 @@ export function instruments(
       }
     });
   });
-  function map() {
-    mapFace();
-    local(width - 115, 111, 0, () => {
-      c.save();
-      clipMap();
-      c.rotate(-p.heading);
-      const unit = 80 / Math.max(310, p.destination.distanceTo(p.pos) * 1.25);
+  // Keep the chart north-up in a padded tile. The aircraft, traffic, course
+  // and zoom all move continuously, but terrain only needs occasional repainting.
+  const chartRadius = 112;
+  const chart = panel(
+    0,
+    0,
+    2 * chartRadius,
+    2 * chartRadius,
+    (east: number, south: number, unit: number) => {
+      c.translate(chartRadius, chartRadius);
       for (const [x, z, r] of [
         [165, -1140, 172],
         [-123, -1020, 75],
@@ -416,9 +447,10 @@ export function instruments(
         [1240, -380, 160],
       ] as const) {
         const size = Math.max(9, r * unit);
-        const cx = (x - p.x) * unit,
-          cy = (z - p.pos.z) * unit;
-        if (Math.abs(cx) > size + 84 || Math.abs(cy) > size + 84) continue;
+        const cx = (x - east) * unit,
+          cy = (z - south) * unit;
+        if (Math.abs(cx) > size * 1.2 + chartRadius || Math.abs(cy) > size * 1.2 + chartRadius)
+          continue;
         c.beginPath();
         for (let i = 0; i < 33; i++) {
           const a = (i / 32) * tau,
@@ -433,20 +465,41 @@ export function instruments(
       for (const obstacle of p.boxes) {
         const { min, max } = obstacle;
         if (min.y < -300) continue;
-        const x = (min.x - p.pos.x) * unit,
-          z = (min.z - p.pos.z) * unit;
-        if (x > 83 || z > 83 || x < -132 || z < -132) continue;
-        box(
-          x,
-          z,
-          Math.max(2, (max.x - min.x) * unit),
-          Math.max(2, (max.z - min.z) * unit),
-          1,
-          '#765136',
-          '#c28952',
-          0.8,
-        );
+        const x = (min.x - east) * unit,
+          z = (min.z - south) * unit;
+        if (x > chartRadius || z > chartRadius) continue;
+        const w = Math.max(2, (max.x - min.x) * unit);
+        const h = Math.max(2, (max.z - min.z) * unit);
+        if (x + w < -chartRadius || z + h < -chartRadius) continue;
+        box(x, z, w, h, 1, '#765136', '#c28952', 0.8);
       }
+    },
+    1.5,
+  );
+  const mapPointer = panel('right', 84, 142, 56, () => {
+    c.translate(width - 115, 111);
+    shadow();
+    path('M0 -13 L11 12 L0 7 L-11 12 Z', ivory, ink, 2);
+  });
+  function map() {
+    mapFace();
+    local(width - 115, 111, 0, () => {
+      c.save();
+      clipMap();
+      c.rotate(-p.heading);
+      const unit = 80 / Math.max(310, p.destination.distanceTo(p.pos) * 1.25);
+      // Derive the tile from the current pose, even for a seek. A 16-unit
+      // margin plus 4% zoom leaves the 82-unit aperture inside the tile.
+      const chartUnit = 1.08 ** Math.round(Math.log(unit) / Math.log(1.08));
+      const cell = 32 / chartUnit;
+      const chartX = Math.round(p.x / cell) * cell;
+      const chartZ = Math.round(p.pos.z / cell) * cell;
+      c.save();
+      c.translate((chartX - p.x) * unit, (chartZ - p.pos.z) * unit);
+      c.scale(unit / chartUnit, unit / chartUnit);
+      c.translate(-chartRadius, -chartRadius);
+      chart(chartX, chartZ, chartUnit);
+      c.restore();
       const dx = (p.destination.x - p.x) * unit,
         dz = (p.destination.z - p.pos.z) * unit;
       c.setLineDash([2, 4]);
@@ -470,10 +523,8 @@ export function instruments(
       }
       if (!p.cleared) diamond(dx, dz, 1);
       c.restore();
-      shadow();
-      path('M0 -13 L11 12 L0 7 L-11 12 Z', ivory, ink, 2);
-      shadow(false);
     });
+    mapPointer();
   }
   const buttons = Array.from({ length: 4 }, (_, i) =>
     panel('right', 'bottom', 303 - i * 68, 115, (assist: boolean, repairing: boolean) => {
@@ -506,13 +557,17 @@ export function instruments(
       });
     }),
   );
-  const bars = panel(105, 0, 290, 126, (health: number, steam: number, trace: number) => {
+  const barFrame = panel(105, 0, 290, 126, () => {
     cog(167, 82, 28);
+    plaque(126, 26, 247, 30, 13);
+    plaque(126, 55, 220, 30, 13);
+  });
+  const bars = panel(105, 0, 290, 126, (health: number, steam: number, trace: number) => {
+    barFrame();
     for (const [y, w, value, palette] of [
       [26, 247, health, ['#ed8769', '#b3392c', '#6a201a']],
       [55, 220, steam, ['#75cce1', '#2487a8', '#164356']],
     ] as const) {
-      plaque(126, y, w, 30, 13);
       if (y === 26 && trace > health) box(133, y + 7, (w - 14) * trace, 16, 7, '#ffb871');
       box(133, y + 7, Math.max(0, (w - 14) * value), 16, 7, grad(y + 7, 16, [...palette]));
       box(133, y + 7, w - 14, 16, 7, wear);
@@ -533,6 +588,10 @@ export function instruments(
     if (p.cleared) line(63, 220, 76, 204, gold, 3);
     label(instruction, 84, 216, 20, 'left');
     shadow(false);
+  });
+  const prompt = panel('center', 'hint', 1000, 48, (text: string) => {
+    shadow();
+    label(text, width / 2, hintY, 18);
   });
   const tip = p.destination.clone();
   let time = 0,
@@ -922,14 +981,9 @@ export function instruments(
       ttl === 0
     ) {
       c.globalAlpha = Math.min(1, p.elapsed * 2, 7 - p.elapsed);
-      shadow();
-      label(
+      prompt(
         'A D   Turn     ·     ↑ ↓   Climb / dive     ·     Space   Boost     ·     E   Autopilot',
-        width / 2,
-        hintY,
-        18,
       );
-      shadow(false);
       c.globalAlpha = 1;
     }
     if (!p.dead && (!p.active || p.assist)) {
@@ -944,9 +998,7 @@ export function instruments(
               : p.canTour
                 ? 'W   Fly     ·     E   Autopilot     ·     T   Scenic flight     ·     Esc   Controls'
                 : 'W   Fly     ·     E   Autopilot     ·     Esc   Controls';
-      shadow();
-      label(hint, width / 2, hintY, 18);
-      shadow(false);
+      prompt(hint);
     }
   }
   return {

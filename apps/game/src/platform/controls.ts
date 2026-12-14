@@ -12,7 +12,7 @@ export function controls(
   audio: AudioService,
   settings: Settings,
   hud: ReturnType<typeof instruments>,
-  changed: () => void,
+  changed: (key: keyof Settings) => void,
   backend: string,
   flight: { launch(action: 'accelerate' | 'interact' | 'tour'): void; reset(home: boolean): void },
 ) {
@@ -60,8 +60,9 @@ export function controls(
     speaker.title = mute ? 'Enable sound' : 'Mute sound';
     speaker.setAttribute('aria-label', speaker.title);
   }
-  function unlock() {
+  function unlock(volumeChanged = false) {
     audio.unlock();
+    if (audible && !volumeChanged) return;
     audible = true;
     soundIcon();
   }
@@ -69,13 +70,13 @@ export function controls(
     const mute = audible && settings.masterVolume > 0;
     if (mute) remembered = settings.masterVolume;
     settings.masterVolume = mute ? 0 : remembered;
-    unlock();
+    unlock(true);
     const volume = byId('volume').querySelector('input');
     if (volume) {
       volume.value = String(settings.masterVolume);
       volume.style.setProperty('--level', `${settings.masterVolume * 100}%`);
     }
-    changed();
+    changed('masterVolume');
     if (!mute) audio.chime();
   };
   function fullscreen() {
@@ -291,7 +292,7 @@ export function controls(
         remembered = settings.masterVolume || remembered;
         soundIcon();
       }
-      changed();
+      changed(name);
     };
     label.append(input);
     byId(section).append(label);
@@ -309,13 +310,13 @@ export function controls(
   reduced.onchange = () => {
     settings.reduced = reduced.checked;
     document.body.classList.toggle('reduced', settings.reduced);
-    changed();
+    changed('reduced');
   };
   const quality = byId('quality') as HTMLSelectElement;
   quality.value = String(settings.quality);
   quality.onchange = () => {
     settings.quality = Number(quality.value);
-    changed();
+    changed('quality');
   };
   byId('fallback').hidden = backend === 'webgpu';
   byId('credits').textContent =
@@ -326,7 +327,8 @@ export function controls(
       for (const item of data.required ?? [])
         byId('credits').append(document.createElement('br'), item.credit);
     });
-  let lastConfirm = false;
+  let lastConfirm = false,
+    dim = false;
   function overlay(camera: import('three/webgpu').PerspectiveCamera) {
     if (!loaded) return;
     const pad = navigator.getGamepads?.()[0];
@@ -353,15 +355,37 @@ export function controls(
       requested = false;
     }
     const faded = hide || photo || p.deathTime > 0.55;
-    instruments.classList.toggle('dim', faded);
-    if (!faded) hud.draw(camera);
+    if (dim !== faded) {
+      dim = faded;
+      instruments.classList.toggle('dim', faded);
+    }
+    // The pause sheet retains the last painted instruments. Photo mode and
+    // the loss screen still need their visibility transition while paused.
+    if (!faded && !loop.paused) hud.draw(camera);
   }
   return {
     get title() {
       return title;
     },
+    get photoRequested() {
+      // Draw a fresh frame immediately before reading the GPU canvas in snap().
+      return requested;
+    },
+    prepare() {
+      // Rasterize the controls under the opaque loading artwork. The overlay
+      // is inert and never receives focus during the renderer warm-up.
+      pause.inert = true;
+      pause.classList.add('preparing');
+      pause.hidden = false;
+    },
+    prepareInstruments(camera: import('three/webgpu').PerspectiveCamera) {
+      // A clean capture can be taken before a CSS fade has finished.
+      if (!hide) hud.draw(camera);
+    },
     overlay,
     ready(skip: boolean, camera: import('three/webgpu').PerspectiveCamera) {
+      pause.hidden = true;
+      pause.classList.remove('preparing');
       loaded = true;
       title = loop.paused = !skip;
       byId('progress').classList.add('done');

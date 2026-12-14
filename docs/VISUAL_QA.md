@@ -32,7 +32,7 @@ The [missed approach](qa/impact.png) shows the deflection beside the wheel. The 
 
 ## Reproduce
 
-Run from the root with the default High preset. In PowerShell use `.\dev.cmd`. The development URL accepts `?view=rim&clean=1` for the live close-up. The view names in `apps/game/src/dev/views.ts` work with the capture command. Append `--webgl` after the separator to check the fallback.
+Run from the root with the default Auto preset. Deterministic capture holds the initial High level at the requested size. In PowerShell use `.\dev.cmd`. The development URL accepts `?view=rim&clean=1` for the live close-up. The view names in `apps/game/src/dev/views.ts` work with the capture command. Append `--webgl` after the separator to check the fallback.
 
 ```sh
 ./dev run game capture --id act1.departure --at 0 -- --size=1672x941

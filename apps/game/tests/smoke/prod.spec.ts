@@ -24,6 +24,8 @@ test('the production build boots without the dev harness', async ({ page }) => {
   expect(state.time).toBe(0);
   await expect(page.locator('#load-meter')).toHaveJSProperty('value', 100);
   await expect(page.locator('#start')).toBeVisible();
+  await expect(page.locator('#quality')).toHaveValue('2');
+  await page.waitForFunction(() => window.__game?.draws === 0);
   const follow = page.getByRole('link', { name: /Follow @georgevibing/ });
   const profile = 'https://x.com/georgevibing';
   await expect(follow).toHaveAttribute('href', profile);
@@ -40,6 +42,7 @@ test('the production build boots without the dev harness', async ({ page }) => {
   await page.keyboard.press('Escape');
   await page.click('#start');
   await waitReady(page, { minTime: 0.25 });
+  expect(await page.evaluate(() => window.__game?.draws)).toBeGreaterThan(0);
   await expect(page.locator('#loading')).toBeHidden();
   await expect(follow).toBeVisible();
   await expect(page).toHaveTitle('Somewhere in the Clouds');
@@ -52,6 +55,7 @@ test('the production build boots without the dev harness', async ({ page }) => {
   await expect(page.locator('#dev-warp')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(follow).toBeVisible();
+  await page.waitForFunction(() => window.__game?.draws === 0);
   await page.click('#restart');
   await expect(page.locator('#start')).toBeFocused();
   await expect(page.locator('#pause')).toBeHidden();

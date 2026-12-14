@@ -175,7 +175,9 @@ export function skyline(factory: Foundry) {
     level.position.set(x, y + r * 0.31, z);
     details.position.copy(level.position).negate();
     level.addLevel(details, 0);
-    level.addLevel(new Group(), Math.max(300, 3.8 * r), 0.12);
+    // Keep street furniture local to the island. From the berth, the
+    // station already screens the mill's lower storeys.
+    level.addLevel(new Group(), r + 90, 0.1);
     factory.details.add(level);
   }
   const mills = factory.district('Mill fittings');

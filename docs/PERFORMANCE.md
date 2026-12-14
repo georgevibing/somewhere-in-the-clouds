@@ -1,5 +1,39 @@
 # Frame pacing · 14 December 2026
 
+## High-density displays and menus
+
+The [adaptive profile](adr/0007-flight-frame-budget.md) replaces the old
+default High setting. At 1728 × 1117 CSS pixels and DPR 2, the initial
+3D buffer fell from 3024 × 1954 to 1791 × 1157. The cloud pass draws
+895 × 578 rays. The independent instrument canvas uses 2388 × 1543 pixels.
+
+On Windows, Chromium 160.0.8195.19 and an RTX 4090, a four-second
+assisted departure sample starting 2.4 seconds into flight gave these
+results. The original build was served from Pages and the optimized build
+from local Vite. Timings exclude loading and use browser frame callbacks.
+This models the viewport and pixel density of a laptop. Its GPU and
+operating system will have different performance.
+
+| Backend | Original fps | Auto fps | Original p95 | Auto p95 |
+|---|---:|---:|---:|---:|
+| WebGPU | 77.6 | 143.8 | 14.9 ms | 8.3 ms |
+| WebGL2 | 96.6 | 144.0 | 12.7 ms | 8.1 ms |
+
+During a 1.4 second pause the old WebGPU build made 1,853 queue
+submissions. The new one made zero. In a separate forced slowdown
+the renderer dropped to 913 × 590, then climbed back to 1166 × 754
+after five seconds of steady frames. The saved setting stayed on Auto.
+
+Use the following commands for a full assisted flight with the same
+viewport and density. Each run reports the actual drawing buffer sizes.
+
+```sh
+./dev run game benchmark -- --retina --flight
+./dev run game benchmark -- --retina --flight --webgl
+```
+
+The sections below record earlier builds and their original fixed presets.
+
 ## Loading the production build
 
 Time from navigation to an interactive menu, including both warmup views and the opening frame. Each result is the median of three fresh Chromium 160.0.8195.19 launches at 1920 × 1080, High, DPR 1, on Windows with an RTX 4090. The limited connection used Chromium network emulation with 60 ms latency. These are local comparisons. Other graphics drivers, devices and hosts will have different startup costs.

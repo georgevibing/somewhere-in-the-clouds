@@ -19,8 +19,9 @@ function drive(fixedFps: number | null) {
     () => {},
     () => {},
   );
-  const stop = runRealtime(loop, fixedFps);
-  return { loop, stop, frame: (t: number) => next?.(t) };
+  const sample = vi.fn();
+  const stop = runRealtime(loop, fixedFps, sample);
+  return { loop, stop, sample, frame: (t: number) => next?.(t) };
 }
 
 it('excludes loading time from the first gameplay tick', () => {
@@ -36,9 +37,26 @@ it('excludes loading time from the first gameplay tick', () => {
 });
 
 it('advances one step per frame from the first fixed 60 Hz frame', () => {
-  const { loop, frame, stop } = drive(60);
+  const { loop, frame, stop, sample } = drive(60);
   frame(4000);
   frame(4500);
   expect(loop.steps).toBe(2);
+  expect(sample).not.toHaveBeenCalled();
+  stop();
+});
+
+it('excludes paused and resume intervals from quality and simulation', () => {
+  const { loop, frame, stop, sample } = drive(null);
+  frame(20);
+  loop.paused = true;
+  frame(80);
+  frame(4000);
+  loop.paused = false;
+  frame(4500);
+  expect(loop.steps).toBe(0);
+  expect(sample).not.toHaveBeenCalled();
+  frame(4520);
+  expect(sample).toHaveBeenCalledWith(0.02);
+  expect(loop.steps).toBe(1);
   stop();
 });

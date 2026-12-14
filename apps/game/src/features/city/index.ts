@@ -1,12 +1,12 @@
-import { Group, InstancedMesh, Mesh } from 'three/webgpu';
+import { Group, InstancedMesh, Mesh, type Vector3 } from 'three/webgpu';
 import { foundry } from './foundry';
 import { harbour } from './harbour';
 import type { Ironwork } from './ironwork';
 import { skyline } from './skyline';
 
 /** Build all permanent architecture, world-space collision proxies and stack outlets. */
-export function createCity(ironwork?: Ironwork) {
-  const factory = foundry(ironwork),
+export function createCity(ironwork?: Ironwork, eye?: Vector3) {
+  const factory = foundry(ironwork, eye),
     root = new Group();
   const pier = harbour(factory),
     city = skyline(factory);

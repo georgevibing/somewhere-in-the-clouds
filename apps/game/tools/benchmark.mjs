@@ -7,6 +7,7 @@ const route = process.argv.includes('--route');
 const webgl = process.argv.includes('--webgl');
 const flight = process.argv.includes('--flight');
 const profile = process.argv.includes('--profile');
+const retina = process.argv.includes('--retina');
 if (route && flight) throw Error('Choose either --route or --flight');
 const server = await createServer({
   logLevel: 'error',
@@ -15,7 +16,7 @@ const server = await createServer({
 await server.listen();
 const browser = await chromium.launch({ channel: 'chromium', headless: true, args: chromiumArgs });
 try {
-  const page = await browser.newPage();
+  const page = await browser.newPage({ deviceScaleFactor: retina ? 2 : 1 });
   const errors = [];
   page.on('pageerror', (err) => errors.push(err.message));
   page.on('console', (m) => {
@@ -32,10 +33,13 @@ try {
     mkdirSync('out/profiles', { recursive: true });
     await sampler.send('Profiler.enable');
   }
-  for (const [width, height, quality] of [
-    [1920, 1080, 2],
-    [2560, 1440, 3],
-  ]) {
+  const views = retina
+    ? [[1728, 1117, 2]]
+    : [
+        [1920, 1080, 2],
+        [2560, 1440, 3],
+      ];
+  for (const [width, height, quality] of views) {
     await page.setViewportSize({ width, height });
     const preset = await page.addInitScript((q) => {
       localStorage.setItem(
@@ -82,6 +86,8 @@ try {
           }
           const intervals = [];
           const stalls = [];
+          const sizes = new Set();
+          const canvas = document.querySelector('#game');
           let last = await frame();
           const start = last;
           let longest = 0,
@@ -93,6 +99,7 @@ try {
             if (last - start > 60_000) throw Error('Timed out during direct flight');
             submit(i);
             const now = await frame();
+            sizes.add(`${canvas.width}x${canvas.height}`);
             if (now - last > longest) {
               longest = now - last;
               slowestFrame = i;
@@ -114,7 +121,6 @@ try {
           if (!count) throw Error('Missing frame intervals');
           intervals.sort((a, b) => a - b);
           const ms = (x) => Math.round(x * 100) / 100;
-          const canvas = document.querySelector('#game');
           const adapter = game.backend === 'webgpu' ? await navigator.gpu?.requestAdapter() : null;
           const gl = game.backend === 'webgl2' ? canvas.getContext('webgl2') : null;
           const debug = gl?.getExtension('WEBGL_debug_renderer_info');
@@ -125,6 +131,8 @@ try {
             webglRenderer: debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : undefined,
             buffer: canvas.width,
             bufferHeight: canvas.height,
+            dpr: devicePixelRatio,
+            buffers: [...sizes],
             startup: startTime === null ? ms(startup) : undefined,
             frames: count,
             elapsed: ms(last - start),

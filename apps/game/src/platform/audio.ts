@@ -284,6 +284,7 @@ function soundscape(context: AudioContext) {
   const starboardStrings = stereo(music, 0.5);
   const jet = air(cues, noise, 1.22, 351);
   const turbine = engineTone(cues, 'triangle', 378, 0.37);
+  let wasTitle: boolean | undefined;
   let beat = -1,
     duckUntil = 0,
     lastTurn = 0,
@@ -315,6 +316,10 @@ function soundscape(context: AudioContext) {
     glide(cues.gain, (paused && !player.dead) || onTitle ? 0 : 1, now, 0.045);
     if (onTitle) theme(now);
     if (paused && !player.dead && !onTitle) return;
+    // Keep music and volume controls on the audio clock. Recompute the
+    // engines and positional voices only when the simulation has advanced.
+    if (time === lastTurn && wasTitle === onTitle) return;
+    wasTitle = onTitle;
     // Let the title reset the previous flight's edges and wind the engine down
     // behind the music in case the pilot returned mid-boost.
     const hold = feedback(player, onTitle);
@@ -423,22 +428,47 @@ function soundscape(context: AudioContext) {
   return { update, mix, chime };
 }
 
-/** Allocate the graph on the first input gesture, including on browsers enforcing autoplay policy. */
+/** Unlock the audio context on the first input gesture for autoplay policies. */
 export class AudioService {
   private context?: AudioContext;
+  private activated = false;
   private graph?: ReturnType<typeof soundscape>;
+  private pendingCue?: Cue;
   private settings?: Settings;
   liner?: Position;
   traffic: Craft[] = [];
 
+  prepare() {
+    // Opening the output device can block the first button for several frames.
+    // Prepare a silent context during loading. Start voices only on user input.
+    if (typeof AudioContext === 'undefined') return;
+    try {
+      this.context = new AudioContext();
+      if (this.context.state === 'running') void this.context.suspend();
+    } catch {
+      // Some browsers require a gesture even to construct the context.
+    }
+  }
+
   unlock(): void {
     if (typeof AudioContext === 'undefined') return;
-    if (!this.context) {
-      this.context = new AudioContext();
-      this.graph = soundscape(this.context);
-      if (this.settings) this.graph.mix(this.settings);
+    if (!this.activated) {
+      // Unlock on the gesture, but let the button and panel paint before
+      // generating the noise, room impulse and bank of engine voices.
+      const context = this.context ?? new AudioContext();
+      this.context = context;
+      this.activated = true;
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          if (this.context !== context) return;
+          this.graph = soundscape(context);
+          if (this.settings) this.graph.mix(this.settings);
+          if (this.pendingCue) this.graph.chime(this.pendingCue);
+          this.pendingCue = undefined;
+        }, 0);
+      });
     }
-    if (this.context.state === 'suspended') void this.context.resume();
+    if (this.context?.state === 'suspended') void this.context.resume();
   }
 
   update(player: Player, time: number, paused: boolean, settings: Settings, title = false): void {
@@ -446,13 +476,16 @@ export class AudioService {
     this.graph?.update(player, time, paused, settings, this.liner, this.traffic, title);
   }
 
-  chime(cue?: Cue): void {
-    this.graph?.chime(cue);
+  chime(cue: Cue = 'select'): void {
+    if (this.graph) this.graph.chime(cue);
+    else if (this.activated && cue !== 'hover') this.pendingCue = cue;
   }
 
   dispose(): void {
     void this.context?.close();
     this.graph = undefined;
+    this.activated = false;
+    this.pendingCue = undefined;
     this.context = undefined;
   }
 }

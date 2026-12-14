@@ -12,10 +12,12 @@ import {
   max,
   mix,
   normalize,
+  rtt,
   screenCoordinate,
   screenUV,
   smoothstep,
   texture3D,
+  textureSize,
   uniform,
   vec2,
   vec3,
@@ -73,41 +75,31 @@ export function atmosphere(pixels: CloudPixels) {
     inside.value = cloudCover(camera.position);
     samples.value = quality;
   }
-  function composite(source: Node<'vec4'>, viewZ: Node<'float'>) {
+
+  // Both passes need the ray and the distance to the first opaque surface.
+  function sightline(viewZ: Node<'float'>) {
+    const uv = screenUV.sub(0.5).mul(2);
+    const ray = normalize(forward.add(right.mul(uv.x)).sub(up.mul(uv.y))).toVar();
+    const sun = normalize(vec3(-0.343, 0.04, -1));
+    const angle = length(ray.sub(sun)).toVar();
+    const warmth = exp(angle.mul(-7.3));
+    const horizon = exp(ray.y.abs().mul(-4.2));
+    const depth = viewZ
+      .negate()
+      .div(max(0.1, dot(ray, forward)))
+      .toVar();
+    const glare = warmth.mul(mix(0.08, 1, smoothstep(60, 550, depth))).toVar();
+    const jitter = fract(dot(screenCoordinate, vec2(0.06711056, 0.00583715)).fract().mul(52.982));
+    const streaks = texture3D(noise, ray.sub(sun).div(angle.max(0.013)).mul(1.35), 0).r;
+    const fog = vec3(0.088, 0.158, 0.219).add(vec3(0.67, 0.345, 0.116).mul(glare));
+    return { uv, ray, angle, warmth, horizon, depth, glare, jitter, streaks, fog };
+  }
+
+  // March a quarter as many rays. Store only in-scattered light and the
+  // fraction of the background visible through the cloud, never the plane.
+  function march(viewZ: Node<'float'>) {
     return Fn(() => {
-      const uv = screenUV.sub(0.5).mul(2);
-      const ray = normalize(forward.add(right.mul(uv.x)).sub(up.mul(uv.y))).toVar();
-      const sun = normalize(vec3(-0.343, 0.04, -1));
-      const angle = length(ray.sub(sun)).toVar();
-      const warmth = exp(angle.mul(-7.3));
-      const horizon = exp(ray.y.abs().mul(-4.2));
-      const depth = viewZ
-        .negate()
-        .div(max(0.1, dot(ray, forward)))
-        .toVar();
-      const glare = warmth.mul(mix(0.08, 1, smoothstep(60, 550, depth))).toVar();
-      const jitter = fract(dot(screenCoordinate, vec2(0.06711056, 0.00583715)).fract().mul(52.982));
-      // A broken high cloud ceiling catches the last light through gaps in the banks.
-      const farRay = ray.mul(vec3(1.71, 3.8, 1.71));
-      const wisps = texture3D(noise, farRay, 0)
-        .r.sub(0.5)
-        .add(texture3D(noise, farRay.mul(3.9), 0).r.sub(0.5).mul(0.48))
-        .add(texture3D(noise, farRay.mul(9.7), 0).r.sub(0.5).mul(0.25))
-        .toVar();
-      const halo = exp(angle.mul(-14)).mul(wisps.mul(0.32).add(0.83));
-      const streaks = texture3D(noise, ray.sub(sun).div(angle.max(0.013)).mul(1.35), 0).r;
-      const sky = mix(vec3(0.014, 0.039, 0.067), vec3(0.104, 0.199, 0.269), horizon)
-        .mul(wisps.mul(0.49).add(0.83))
-        .add(vec3(0.084, 0.093, 0.12).mul(smoothstep(0.03, 0.49, wisps)))
-        .add(vec3(2.94, 0.87, 0.11).mul(halo).mul(streaks.mul(0.48).add(0.76)))
-        .add(vec3(8, 3.64, 0.98).mul(exp(angle.mul(-44))))
-        .add(vec3(18, 12, 8).mul(smoothstep(0.015, 0.018, angle).oneMinus()));
-      const fog = vec3(0.088, 0.158, 0.219).add(vec3(0.67, 0.345, 0.116).mul(glare));
-      const backdrop = mix(
-        mix(source.rgb, fog, depth.mul(-0.00065).exp().oneMinus()),
-        sky.mul(source.a.oneMinus()).add(source.rgb),
-        smoothstep(3800, 4800, depth),
-      ).toVar();
+      const { ray, warmth, depth, glare, jitter, streaks, fog } = sightline(viewZ);
       const scatter = vec3(0).toVar();
       const trans = float(1).toVar();
       const stride = float(1730).div(float(samples)).toVar();
@@ -207,6 +199,67 @@ export function atmosphere(pixels: CloudPixels) {
         );
         scatter.addAssign(scatterColor.mul(energy).mul(0.68));
       });
+      return vec4(scatter, trans);
+    })();
+  }
+
+  function composite(
+    source: Node<'vec4'>,
+    viewZ: Node<'float'>,
+    viewAt: (uv: Node<'vec2'>) => Node<'float'>,
+  ) {
+    const clouds = rtt(march(viewZ), null, null, { depthBuffer: false, resolutionScale: 0.5 });
+    const output = Fn(() => {
+      const { uv, ray, angle, horizon, depth, jitter, streaks, fog } = sightline(viewZ);
+      // Reconstruct from the four surrounding rays. Reject taps that hit
+      // another surface so bright clouds cannot bleed over the courier.
+      // @ts-expect-error r187 returns uvec2 but TextureSizeNode omits the generic.
+      const size = vec2(textureSize(clouds)).toVar();
+      const pixel = screenUV.mul(size).sub(0.5).toVar();
+      const fraction = fract(pixel).toVar();
+      const weighted = vec4(0).toVar();
+      const weight = float(0).toVar();
+      for (const x of [0, 1]) {
+        for (const y of [0, 1]) {
+          const tap = pixel
+            .floor()
+            .add(vec2(x + 0.5, y + 0.5))
+            .div(size)
+            .toVar();
+          const distance = viewAt(tap).sub(viewZ).abs();
+          const limit = viewZ.negate().mul(0.16).max(12);
+          const wx = x ? fraction.x : fraction.x.oneMinus();
+          const wy = y ? fraction.y : fraction.y.oneMinus();
+          const w = wx
+            .mul(wy)
+            .mul(smoothstep(limit, limit.mul(2), distance).oneMinus())
+            .toVar();
+          weighted.addAssign(clouds.sample(tap).mul(w));
+          weight.addAssign(w);
+        }
+      }
+      const weather = weighted.div(weight.max(0.0001)).toVar();
+      const trans = weight.lessThan(0.0001).select(1, weather.a);
+      const scatter = weather.rgb;
+      // A broken high cloud ceiling catches the last light through gaps in the banks.
+      const farRay = ray.mul(vec3(1.71, 3.8, 1.71));
+      const wisps = texture3D(noise, farRay, 0)
+        .r.sub(0.5)
+        .add(texture3D(noise, farRay.mul(3.9), 0).r.sub(0.5).mul(0.48))
+        .add(texture3D(noise, farRay.mul(9.7), 0).r.sub(0.5).mul(0.25))
+        .toVar();
+      const halo = exp(angle.mul(-14)).mul(wisps.mul(0.32).add(0.83));
+      const sky = mix(vec3(0.014, 0.039, 0.067), vec3(0.104, 0.199, 0.269), horizon)
+        .mul(wisps.mul(0.49).add(0.83))
+        .add(vec3(0.084, 0.093, 0.12).mul(smoothstep(0.03, 0.49, wisps)))
+        .add(vec3(2.94, 0.87, 0.11).mul(halo).mul(streaks.mul(0.48).add(0.76)))
+        .add(vec3(8, 3.64, 0.98).mul(exp(angle.mul(-44))))
+        .add(vec3(18, 12, 8).mul(smoothstep(0.015, 0.018, angle).oneMinus()));
+      const backdrop = mix(
+        mix(source.rgb, fog, depth.mul(-0.00065).exp().oneMinus()),
+        sky.mul(source.a.oneMinus()).add(source.rgb),
+        smoothstep(3800, 4800, depth),
+      ).toVar();
       const vignette = smoothstep(0.38, 1.5, length(uv)).mul(-0.31).add(1);
       return vec4(
         backdrop
@@ -224,6 +277,7 @@ export function atmosphere(pixels: CloudPixels) {
         1,
       );
     })();
+    return { output, clouds };
   }
   return {
     composite,

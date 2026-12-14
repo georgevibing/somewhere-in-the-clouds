@@ -1,5 +1,6 @@
-import { Frustum, InstancedMesh, Matrix4, OrthographicCamera } from 'three/webgpu';
+import { Frustum, InstancedMesh, Matrix4, Mesh, OrthographicCamera, Vector3 } from 'three/webgpu';
 import { expect, it } from 'vitest';
+import { landforms } from '../../src/features/city/cliffs';
 import { foundry } from '../../src/features/city/foundry';
 import { fillClearance } from '../../src/render/cloud-clearance';
 
@@ -30,6 +31,43 @@ it('rejects empty gaps between islands but retains transformed and edge-on casti
   group.updateMatrixWorld();
   expect(batch.intersectsFrustum(view)).toBe(false);
   factory.dispose();
+});
+
+it('drops distant window relief while retaining the glass and tower', () => {
+  const eye = new Vector3(0, 0, 700);
+  const factory = foundry(undefined, eye);
+  const district = factory.district('Workshop');
+  district.add('rebate', 0x805031, 0, 0, 0, 4, 8, 1, 'metal');
+  district.add('pane', 0xffaa33, 0, 0, 0, 4, 8, 1, 'glass');
+  district.add('keep', 0x995534, 0, 0, -4, 10, 30, 10, 'brick');
+  const group = district.finish();
+  const camera = new OrthographicCamera(-24, 24, 24, -24, 1, 1000);
+  camera.position.copy(eye);
+  camera.updateMatrixWorld();
+  const view = new Frustum().setFromProjectionMatrix(
+    new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+  );
+  const visible = () =>
+    group.children.filter((mesh) => mesh.intersectsFrustum(view)).map((mesh) => mesh.name);
+  expect(visible()).toEqual(['pane glass', 'keep brick']);
+  group.position.z = 600;
+  group.updateMatrixWorld();
+  expect(visible()).toContain('rebate metal');
+  factory.dispose();
+});
+
+it('shares terrain buffers and closes the final row and column of distant contours', () => {
+  const terrain = landforms();
+  terrain.island(165, -144, -942, 67, true);
+  for (const name of ['Moss edge 165', 'Folded cliff 165']) {
+    const near = terrain.root.getObjectByName(name);
+    const far = terrain.root.getObjectByName(`${name} (distant)`);
+    if (!(near instanceof Mesh) || !(far instanceof Mesh)) throw new Error('Missing island');
+    expect(far.geometry.attributes).toBe(near.geometry.attributes);
+    const indices = far.geometry.index;
+    expect(indices.count).toBeLessThan(near.geometry.index.count / 3);
+    expect(indices.getX(indices.count - 1)).toBe(near.geometry.attributes.position.count - 1);
+  }
 });
 
 it('preserves every density byte and measures clearance from even the faintest cloud', () => {

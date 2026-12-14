@@ -18,6 +18,8 @@ Use Ctrl+C to stop the foreground service. For a background server use `.\dev.cm
 
 Use a desktop browser with hardware acceleration. WebGPU runs on localhost or HTTPS. The game labels the WebGL2 fallback and the pause menu identifies the backend. No account or generation key is needed. The first gesture enables audio.
 
+**Graphics** defaults to **Auto**. It targets 60 fps by adjusting scene resolution, clouds and lighting during flight. Instruments and menus stay sharp independently. Press **Esc** to select a fixed preset. Low uses the fewest pixels, while Ultra can be demanding on a Retina display.
+
 ## Flight controls
 
 | Control | Action |
@@ -45,6 +47,7 @@ Follow the top compass and gold marker. The chart rotates with the aircraft. Slo
 .\dev.cmd run game build
 .\dev.cmd run game benchmark
 .\dev.cmd run game benchmark -- --flight
+.\dev.cmd run game benchmark -- --retina --flight
 .\dev.cmd run game benchmark -- --route
 .\dev.cmd run game benchmark -- --webgl
 .\dev.cmd run game autopilot --id act1.departure

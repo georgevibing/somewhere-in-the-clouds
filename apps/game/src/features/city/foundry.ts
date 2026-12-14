@@ -39,10 +39,35 @@ type Coat = 'glow' | 'glass' | 'paint' | 'metal' | 'rock' | 'brick' | 'tile' | '
 type Shape = keyof ReturnType<typeof moulds>;
 type Batch = { shape: Shape; coat: Coat; instances: { tint: Color; matrix: Matrix4 }[] };
 
+// Drop relief once its profile projects to roughly a pixel. Stagger the
+// distances so the whole skyline doesn't change at a single threshold.
+// The walls, lit windows, roof silhouettes and navigable spans stay in place.
+const TRIM_RANGE: Partial<Record<Shape, number>> = {
+  stud: 185,
+  wedge: 210,
+  sash: 220,
+  key: 240,
+  baluster: 255,
+  dovetail: 270,
+  ledge: 305,
+  corbel: 320,
+  flueStay: 335,
+  flagstone: 350,
+  ventRing: 375,
+  wingedSun: 395,
+  rebate: 425,
+  sill: 450,
+  domeSeams: 465,
+  spireSeams: 485,
+  surround: 510,
+  wingFold: 530,
+  stringCourse: 575,
+};
+
 // A single batch can cover several islands. Its sphere intersects the courier's
 // small shadow camera even over empty sky. Test clusters without breaking the
 // draw into more calls or changing instance order (notably for lit windows).
-function boundCastings(mesh: InstancedMesh) {
+function boundCastings(mesh: InstancedMesh, eye: Vector3 | undefined, range: number) {
   const { geometry } = mesh;
   if (!geometry.boundingBox) geometry.computeBoundingBox();
   const mould = geometry.boundingBox;
@@ -53,12 +78,12 @@ function boundCastings(mesh: InstancedMesh) {
   for (let i = 0; i < mesh.count; i++) {
     mesh.getMatrixAt(i, matrix);
     box.copy(mould).applyMatrix4(matrix);
-    const key = `${Math.floor(matrix.elements[12] / 64)},${Math.floor(matrix.elements[14] / 64)}`;
+    const key = `${Math.floor(matrix.elements[12] / 32)},${Math.floor(matrix.elements[13] / 32)},${Math.floor(matrix.elements[14] / 32)}`;
     const cell = cells.get(key);
     if (cell) cell.union(box);
     else cells.set(key, box.clone());
   }
-  const bounds = Array.from(cells.values(), (cell) => cell.expandByScalar(0.01));
+  const clusters = Array.from(cells.values(), (cell) => cell.expandByScalar(0.01));
   matrix.identity();
   mesh.intersectsFrustum = (frustum) => {
     if (!frustum.intersectsObject(mesh)) return false;
@@ -66,8 +91,10 @@ function boundCastings(mesh: InstancedMesh) {
     // the rotated quay still inherit their parent transforms on every pass.
     const world = mesh.matrixWorld;
     const fixed = world.equals(matrix);
-    for (const cell of bounds) {
-      if (frustum.intersectsBox(fixed ? cell : box.copy(cell).applyMatrix4(world))) return true;
+    for (const cell of clusters) {
+      const bounds = fixed ? cell : box.copy(cell).applyMatrix4(world);
+      if (!frustum.intersectsBox(bounds)) continue;
+      if (!eye || range === Infinity || bounds.distanceToPoint(eye) <= range) return true;
     }
     return false;
   };
@@ -136,7 +163,7 @@ function grain(seed: number) {
   return map;
 }
 
-export function foundry(ironwork?: Ironwork) {
+export function foundry(ironwork?: Ironwork, eye?: Vector3) {
   const details = new Group();
   details.name = 'Cast ironwork';
   const shapes = moulds(ironwork),
@@ -198,7 +225,7 @@ export function foundry(ironwork?: Ironwork) {
   const smoke: Vector3[] = [];
   const solid = (x: number, y: number, z: number, w: number, h: number, d: number) =>
     boxes.push({ x, y, z, w, h, d });
-  function district(name: string) {
+  function district(name: string, range = Infinity) {
     const batches = new Map<string, Batch>();
     function stamp(shape: Shape, coat: Coat, color: number) {
       const key = shape + coat;
@@ -267,7 +294,10 @@ export function foundry(ironwork?: Ironwork) {
         if (glazingData) geometry.setAttribute('roomLight', glazingData);
         const mesh = new InstancedMesh(geometry, materials[coat], instances.length);
         mesh.name = `${shape} ${coat}`;
-        mesh.castShadow = mesh.receiveShadow = coat !== 'glow' && coat !== 'glass';
+        const detail = coat === 'metal' || coat === 'paint' ? TRIM_RANGE[shape] : undefined;
+        mesh.receiveShadow = coat !== 'glow' && coat !== 'glass';
+        // Fine relief sits against a solid wall or roof that already casts.
+        mesh.castShadow = mesh.receiveShadow && !detail;
         // Bays in each storey are stamped in order. Alternate layouts when
         // two neighbours hash to the same set of furnishings.
         let previousRoom = -1;
@@ -297,7 +327,7 @@ export function foundry(ironwork?: Ironwork) {
           } else mesh.setColorAt(index, entry.tint);
         }
         mesh.matrixAutoUpdate = false;
-        boundCastings(mesh);
+        boundCastings(mesh, eye, Math.min(range, detail ?? Infinity));
         group.add(mesh);
       }
       batches.clear();

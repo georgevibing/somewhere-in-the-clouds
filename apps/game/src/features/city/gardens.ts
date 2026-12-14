@@ -238,7 +238,7 @@ export function gardens(
   const leaves = foliage(),
     wood = heartwood();
   const flocks = wildlife(isles);
-  const farms = factory.district('Orchard keepers');
+  const farms = factory.district('Orchard keepers', 420);
   const flowerBeds: Site[] = [];
   const buildings = factory.boxes.slice();
   root.add(flocks.root);
@@ -262,7 +262,7 @@ export function gardens(
     close.position.set(-x, -y, -z);
     far.position.copy(close.position);
     stand.addLevel(close, 0);
-    stand.addLevel(far, r + 520);
+    stand.addLevel(far, r + 285, 0.08);
     grove.add(stand, outcrops(rocks, materials.rock, ground));
     for (const [i, s] of clearings.entries()) {
       const angle = Math.atan2(s.x - x, s.z - z) + (z === -920 ? 0.34 : 0);
@@ -317,7 +317,7 @@ export function gardens(
     lod.position.set(x, y, z);
     grass.position.set(-x, -y, -z);
     lod.addLevel(grass, 0);
-    lod.addLevel(new Group(), r + 350);
+    lod.addLevel(new Group(), r + 140, 0.08);
     grove.add(lod);
     root.add(grove);
   }

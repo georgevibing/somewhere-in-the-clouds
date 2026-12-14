@@ -50,21 +50,12 @@
   #hud {
     pointer-events: none;
     transition:
-      opacity 0.32s ease,
-      visibility 0.32s;
+      opacity 0.16s ease,
+      visibility 0.16s;
   }
   #hud.dim {
     opacity: 0;
     visibility: hidden;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    body:not(.reduced) #hud.dim {
-      transform: scale(1.19);
-      transition:
-        transform 0.32s cubic-bezier(0.48, -0.15, 0.77, 0.65),
-        opacity 0.32s ease,
-        visibility 0.32s;
-    }
   }
   .screen {
     display: grid;
@@ -73,8 +64,8 @@
     isolation: isolate;
     overflow: hidden;
     transition:
-      opacity 0.55s ease,
-      visibility 0.55s;
+      opacity 0.18s ease,
+      visibility 0.18s;
   }
   .screen[inert] {
     opacity: 0;
@@ -131,7 +122,7 @@
   h1 {
     margin: 0 0 calc(var(--unit) * 3);
     position: relative;
-    animation: seat 0.76s var(--rise) backwards;
+    animation: seat 0.32s var(--rise) backwards;
   }
   h1 span {
     clip-path: inset(50%);
@@ -157,6 +148,14 @@
     background: #ffffe6;
     clip-path: polygon(0 50%, 43% 42%, 50% 0, 58% 42%, 100% 50%, 58% 57%, 50% 100%, 43% 57%);
     animation: glint 5s infinite;
+  }
+  /* Hold the panorama and flecks behind Settings and during takeoff. */
+  #loading:is([inert], :has(#menu[inert])) {
+    #panorama,
+    #motes i,
+    h1::after {
+      animation-play-state: paused;
+    }
   }
   .dispatch {
     display: grid;
@@ -276,7 +275,7 @@
     bottom: 3.8vh;
     display: flex;
     gap: 0.65em;
-    animation: appear 0.55s var(--rise) backwards;
+    animation: appear 0.2s var(--rise) backwards;
   }
   .knob {
     border-radius: 50%;
@@ -302,9 +301,9 @@
     font-size: clamp(14px, calc(var(--unit) * 1.28), 24px);
     text-shadow: 0 2px 2px #071014;
     transition:
-      opacity 0.2s,
-      translate 0.24s,
-      scale 0.24s;
+      opacity 0.1s,
+      translate 0.12s,
+      scale 0.12s;
   }
   #progress .wheel {
     display: block;
@@ -312,6 +311,9 @@
     margin: auto;
     color: #ffce75;
     animation: rotate 8s linear infinite;
+  }
+  #progress.done .wheel {
+    animation: none;
   }
   .track {
     background: var(--brass);
@@ -341,15 +343,20 @@
     background: #ffc260;
   }
   .shade {
-    background: radial-gradient(ellipse at center, #072c3cd6, #04121aef);
-    backdrop-filter: blur(7px);
+    /* A darker wash keeps the panel legible without filtering a full Retina frame. */
+    background: radial-gradient(ellipse at center, #072c3ce6, #04121af5);
     padding-bottom: 24px;
     overflow: auto;
   }
-  /* The pause sheet covers other text. Seat its backing before the two
-     columns open so the title never competes with the control labels. */
+  /* Seat the backing quickly so title text gives way to control labels. */
   #pause {
-    transition-duration: 0.22s;
+    transition-duration: 0.12s;
+  }
+  #pause.preparing {
+    z-index: 2;
+    opacity: 1;
+    visibility: visible;
+    transition: none;
   }
   @starting-style {
     .shade,
@@ -359,7 +366,7 @@
   }
   .result {
     text-align: center;
-    animation: appear 0.46s var(--rise) backwards;
+    animation: appear 0.22s var(--rise) backwards;
     font-size: clamp(15px, 2.4vh, 30px);
   }
   .result img {
@@ -368,7 +375,7 @@
     margin: auto auto -0.55em;
     filter: drop-shadow(0 0.5em 0.4em #020f1988);
     transform-origin: 55% 80%;
-    animation: settle 0.75s ease-out backwards;
+    animation: settle 0.36s ease-out backwards;
   }
 
   h2 {
@@ -405,7 +412,7 @@
   .rule::before,
   .rule::after {
     transform-origin: center;
-    animation: extend 0.48s 0.08s var(--rise) backwards;
+    animation: extend 0.18s 0.04s var(--rise) backwards;
   }
   .result h2 {
     font-size: 3.3em;
@@ -425,10 +432,10 @@
     display: flex;
     margin: 0.6em auto;
     min-width: 13em;
-    animation: seat 0.44s 0.25s var(--rise) backwards;
+    animation: seat 0.22s 0.06s var(--rise) backwards;
   }
   #home {
-    animation-delay: 0.31s;
+    animation-delay: 0.1s;
   }
   .link {
     font-weight: 620;
@@ -451,18 +458,12 @@
       0 1em 4em #040f19bb;
     font-size: clamp(14px, min(2.25vh, 1.52vw), 21px);
     scrollbar-color: #bb975d #081e27;
-    animation: seat 0.36s var(--rise) backwards;
+    animation: seat 0.18s var(--rise) backwards;
   }
   .columns {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 3em;
-  }
-  .columns > section {
-    animation: appear 0.32s 0.05s var(--rise) backwards;
-  }
-  .columns > section:last-child {
-    animation-delay: 0.11s;
   }
   label,
   article section div,
@@ -660,7 +661,7 @@
   button:focus-visible {
     --dy: -2px;
     --zoom: 1.034;
-    filter: brightness(1.19) drop-shadow(0 2px 6px #ffcd6359);
+    filter: brightness(1.19);
   }
   button:active {
     --dy: 2px;
@@ -678,27 +679,23 @@
     transform: rotate(-35deg);
   }
   #menu button {
-    animation: seat 0.48s 0.12s var(--rise) backwards;
+    animation: seat 0.22s 0.04s var(--rise) backwards;
   }
   #menu button:nth-child(2) {
-    animation-delay: 0.23s;
+    animation-delay: 0.08s;
   }
   #menu button:nth-child(3) {
-    animation-delay: 0.31s;
+    animation-delay: 0.12s;
   }
   @media (prefers-reduced-motion: no-preference) {
     body:not(.reduced) {
-      #panorama,
       .bill,
       #tools,
       .result,
       article {
         transition:
-          translate 0.42s var(--rise),
-          scale 0.42s var(--rise);
-      }
-      #loading[inert] #panorama {
-        scale: 1.09;
+          translate 0.16s var(--rise),
+          scale 0.16s var(--rise);
       }
       #loading[inert] .bill {
         translate: -4vw 0;

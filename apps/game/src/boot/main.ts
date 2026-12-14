@@ -164,7 +164,8 @@ async function boot() {
       if (launch.quitAfter !== null && t >= launch.quitAfter) quit();
     },
     (alpha) => {
-      if (!ui.title || !game.ready) {
+      const render = !game.ready || !loop.paused || (!ui.title && (gfx.dirty || ui.photoRequested));
+      if (render) {
         world.frame(game.time, alpha, 0, inspect);
         gfx.render(game.time);
       }
@@ -176,8 +177,8 @@ async function boot() {
       game.heading = player.heading;
       game.health = player.health;
       game.cloud = player.cloud;
-      game.draws = gfx.renderer.info.render.drawCalls;
-      game.triangles = gfx.renderer.info.render.triangles;
+      game.draws = render ? gfx.renderer.info.render.drawCalls : 0;
+      game.triangles = render ? gfx.renderer.info.render.triangles : 0;
     },
   );
   events.on('section.beat', ({ id, beat }) => {
@@ -207,10 +208,10 @@ async function boot() {
     audio,
     settings,
     hud,
-    () => {
+    (key) => {
       preferences.save(settings);
-      gfx.resize();
-      hud.resize();
+      if (key === 'quality') gfx.qualityChanged();
+      if (key === 'hudScale') hud.resize();
     },
     gfx.backend,
     {
@@ -247,6 +248,13 @@ async function boot() {
     world.waterfall.dispose();
     gfx.dispose();
   });
+  const skip =
+    import.meta.env.DEV &&
+    (launch.capture || launch.warp || launch.autopilot || launch.fixedFps || launch.quitAfter);
+  if (!skip) {
+    ui.prepare();
+    audio.prepare();
+  }
   // Warm the close LOD and shadow pipelines before the opening shot.
   // This pass changes only render transforms. The simulation stays at zero.
   await stage(70, 'Warming the boilers…');
@@ -255,13 +263,13 @@ async function boot() {
   await gfx.presentLoadingFrame();
   await stage(91, 'Clearing the runway…');
   loop.advanceTo(0);
+  // Populate the instrument caches while the title still covers the scene,
+  // including when a development flight skips the menu.
+  ui.prepareInstruments(camera);
   await gfx.presentLoadingFrame();
-  const skip =
-    import.meta.env.DEV &&
-    (launch.capture || launch.warp || launch.autopilot || launch.fixedFps || launch.quitAfter);
   await stage(100, 'Cleared for takeoff');
   ui.ready(!!skip, camera);
-  if (!launch.capture) stop = runRealtime(loop, launch.fixedFps);
+  if (!launch.capture) stop = runRealtime(loop, launch.fixedFps, gfx.sample);
   game.ready = true;
 }
 

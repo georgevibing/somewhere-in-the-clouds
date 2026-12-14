@@ -3,6 +3,7 @@ import {
   Color,
   Float32BufferAttribute,
   Group,
+  LOD,
   MathUtils,
   Mesh,
   type MeshStandardNodeMaterial,
@@ -74,6 +75,28 @@ function contours(columns: number) {
     return mesh;
   }
   return { point, finish };
+}
+
+// Keep the full survey for collisions and garden placement. At flight
+// distance sample alternate rows and columns, always closing both seams.
+function distantContours(mesh: Mesh, columns: number, rows: number) {
+  const stride = columns + 1;
+  const indices: number[] = [];
+  for (let row = 0; row < rows; row += 2) {
+    const top = row * stride;
+    const bottom = Math.min(row + 2, rows) * stride;
+    for (let x = 0; x < columns; x += 2) {
+      const end = Math.min(x + 2, columns);
+      indices.push(top + x, bottom + x, top + end, top + end, bottom + x, bottom + end);
+    }
+  }
+  const geometry = new BufferGeometry();
+  // Share the attribute table, including the ground-shade UVs added during planting.
+  geometry.attributes = mesh.geometry.attributes;
+  geometry.setIndex(indices);
+  const proxy = new Mesh(geometry, mesh.material);
+  proxy.name = `${mesh.name} (distant)`;
+  return proxy;
 }
 
 const slate = new Color(0x47404a),
@@ -215,7 +238,7 @@ export function landforms() {
         );
       }
     }
-    root.add(wall.finish(`Folded cliff ${x}`, materials.rock));
+    const cliff = wall.finish(`Folded cliff ${x}`, materials.rock);
 
     // A continuous moss blanket, from the summit outwards, around the rolled
     // edge and down the rock. Vary the scallops and ochre tips independently.
@@ -297,7 +320,18 @@ export function landforms() {
     const cap = turf.finish(`Moss edge ${x}`, materials.moss);
     const isle = summit({ x, y, z, r }, cap.geometry, count, topRows);
     isles.push(isle);
-    root.add(cap);
+    const level = new LOD();
+    level.position.set(x, y, z);
+    const close = new Group().add(cliff, cap);
+    const far = new Group().add(
+      distantContours(cliff, count, depth),
+      distantContours(cap, count, topRows + rolls),
+    );
+    close.position.copy(level.position).negate();
+    far.position.copy(close.position);
+    level.addLevel(close, 0);
+    level.addLevel(far, 510 + r, 0.1);
+    root.add(level);
     if (waterfall) {
       root.add(springStones(materials.rock));
       for (const side of [-1, 1]) {
@@ -311,7 +345,7 @@ export function landforms() {
         }
       }
     }
-    if (garden.length) root.add(rimGarden(garden, seed));
+    if (garden.length) close.add(rimGarden(garden, seed));
   }
   return { island, root, isles, materials };
 }
