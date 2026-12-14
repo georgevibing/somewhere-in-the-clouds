@@ -66,7 +66,7 @@ export function createTraffic(cloth?: LinenPixels) {
   const paint = paintworks(cloth);
   const root = new Group();
   root.name = 'Shipping lanes';
-  const movers: ((time: number, animation: number) => void)[] = [];
+  const movers: ((time: number, animation: number, visualOnly: boolean) => void)[] = [];
   const smoke: Vector3[] = [];
   const bodies: { center: Vector3; radius: number }[] = [];
   function lane(
@@ -90,16 +90,16 @@ export function createTraffic(cloth?: LinenPixels) {
       bodies.push({ center, radius });
       return { local: new Vector3(x, y, z), world: center };
     });
-    for (const point of stacks) {
+    const outlets = stacks.map((point) => {
       const world = new Vector3();
       smoke.push(world);
-      proxies.push({ local: new Vector3(...point), world });
-    }
+      return { local: new Vector3(...point), world };
+    });
     const tangent = new Vector3(),
       next = new Vector3();
     craft.name = name;
     root.add(craft);
-    movers.push((time, animation) => {
+    movers.push((time, animation, visualOnly) => {
       const phaseAlongLane = (time * speed) / length;
       const distance = phaseAlongLane - Math.floor(phaseAlongLane);
       path.getPointAt(distance, craft.position);
@@ -119,8 +119,11 @@ export function createTraffic(cloth?: LinenPixels) {
         if (spin.name === 'rotor') spin.rotation.y = animation * 22 + phase;
         else spin.rotation.x = animation * 29 + phase;
       }
+      if (visualOnly && !outlets.length) return;
       craft.updateMatrix();
-      for (const { world, local } of proxies) world.copy(local).applyMatrix4(craft.matrix);
+      for (const { world, local } of outlets) world.copy(local).applyMatrix4(craft.matrix);
+      if (!visualOnly)
+        for (const { world, local } of proxies) world.copy(local).applyMatrix4(craft.matrix);
     });
   }
   const express = liner(paint),
@@ -291,9 +294,24 @@ export function createTraffic(cloth?: LinenPixels) {
     ],
     LIGHT_PLANE,
   );
+  let laneTime = 0,
+    laneDelta = 0,
+    spinTime = 0,
+    spinDelta = 0;
   function update(time: number, animation = time) {
-    for (const move of movers) move(time, animation);
+    laneDelta = time === 0 ? 0 : time - laneTime;
+    spinDelta = animation === 0 ? 0 : animation - spinTime;
+    laneTime = time;
+    spinTime = animation;
+    for (const move of movers) move(time, animation, false);
+  }
+  // Sample the same analytic paths as the simulation, leaving the collision
+  // proxies at their fixed tick so render frequency cannot affect a contact.
+  function render(alpha: number) {
+    const time = laneTime - (1 - alpha) * laneDelta;
+    const animation = spinTime - (1 - alpha) * spinDelta;
+    for (const move of movers) move(time, animation, true);
   }
   update(0);
-  return { root, update, smoke, bodies, tender, liner: express };
+  return { root, update, render, smoke, bodies, tender, liner: express };
 }

@@ -32,6 +32,45 @@ viewport and density. Each run reports the actual drawing buffer sizes.
 ./dev run game benchmark -- --retina --flight --webgl
 ```
 
+## Camera motion
+
+The [camera update](adr/0008-flight-camera.md) keeps the 60 Hz simulation
+and samples presentation between ticks. To compare it with the previous camera,
+start at (−220, 170, −310) heading north at 33 m/s. Set full throttle,
+settle for two seconds and apply right steering. Sample the scene twice
+per tick at 1600 × 900. These are trajectory samples at 120 Hz, independent
+of the screen's refresh rate.
+
+| Steering held | Peak camera yaw rate before | After | Final turn in both |
+|---|---:|---:|---:|
+| 1 tick | 171.1°/s | 3.1°/s | 0.99° |
+| 3 ticks (50 ms) | 171.1°/s | 9.1°/s | 2.98° |
+| 6 ticks | 171.1°/s | 17.9°/s | 5.96° |
+| 60 ticks | 290.0°/s | 59.4°/s | 59.57° |
+
+On the three-tick tap the view initially swung 3.53° left in the original
+run. The new view turned right throughout. Project the right wingtip
+(5.61, −0.18, 0.55) into screen pixels and compare the displacement vector
+for each pair of successive frame intervals. The largest change in that
+vector fell from 7.06 to 0.85 pixels. This measures uneven movement.
+Inspect raster edges and wake attachment separately using the
+[flight feedback shots](sections/flight-feedback.md#camera-motion).
+
+The full assisted flight results below use the laptop viewport, host and
+commands above. Both runs arrived with full health at 36.42 s, holding the
+1791 × 1157 buffer throughout. These are local results on Windows.
+
+| Backend | Average FPS | p95 | Longest frame | Frames over 33 ms |
+|---|---:|---:|---:|---:|
+| WebGPU | 143.99 | 7.1 ms | 7.2 ms | 0 |
+| WebGL2 | 143.96 | 7.1 ms | 13.8 ms | 0 |
+
+Two earlier WebGL2 runs each stalled at launch and again on approach.
+The GPU was still processing the opening shot when play began. On approach
+the driver spent about 90 ms preparing the close ironwork shader. WebGL2
+now checks a GPU fence during loading and the hidden dock view includes
+both towers' castings. This trades some startup time for smoother flight.
+
 The sections below record earlier builds and their original fixed presets.
 
 ## Loading the production build

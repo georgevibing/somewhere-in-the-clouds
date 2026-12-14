@@ -28,6 +28,28 @@ open Settings, launch and pause. Once paused, the scene draw count should
 stay at zero until a view change or photo export. Check that the first
 resume frame continues from the paused pose.
 
+## Camera motion
+
+At cruise speed in open sky, tap D for three simulation ticks (50 ms).
+Watch the right wingtip and horizon for the following two seconds. The
+camera should turn right throughout and settle about three degrees from
+its starting direction. Repeat with A across the ±π heading boundary.
+Compare alternating six-tick presses and a sustained one-second turn at
+30, 60, 120 and 144 Hz. Repeated renders while paused must hold the pose.
+
+On approach hold W, add D and Space at 1.85 s and compare 2.1, 2.38,
+2.4 and 2.7 s. Both trails should join the banked tips. Release all three,
+cycle views with C at 2.85, 3.8 and 4.6 s and inspect each transition.
+Check the initial departure view and a retry facing the opposite heading.
+
+For clearance, place the courier at (209, −116, −950) facing north and
+(215, −112, −915) facing south. At each pose the pilot should be visible
+past the tower castings. Move east from (175, −116, −952) to (245, −116,
+−952) at 15 m/s with a fixed north heading. Follow the view through both
+corners, checking for a clear path to the courier and a gradual return.
+The low-roof orbit test checks the switch between available sides of the
+tail when the upward path is blocked.
+
 Keep the pilot leaning into the controls. React to acceleration over the first
 12 frames, let the scarf follow and ease out as pressure drops. On contact,
 light the near side immediately, let the pilot duck over frames 1–6, overshoot

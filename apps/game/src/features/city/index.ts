@@ -14,6 +14,7 @@ export function createCity(ironwork?: Ironwork, eye?: Vector3) {
   return {
     root,
     boxes: factory.boxes,
+    occluders: factory.occluders,
     smoke: factory.smoke,
     dispose() {
       const meshes = new Set<Mesh['geometry']>();

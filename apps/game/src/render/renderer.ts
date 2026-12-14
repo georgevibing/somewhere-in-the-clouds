@@ -86,7 +86,9 @@ export function createGfx(
     .add(color.sample(screenUV.add(b)))
     .add(color.sample(screenUV.sub(b)))
     .mul(0.25);
-  const base = mix(color, soft, smoothstep(35, 180, viewZ.negate()).mul(0.69));
+  // WebGL2 has no multisampled scene pass. Reuse the four taps above to
+  // soften subpixel movement of nearby rigging without another render pass.
+  const base = mix(color, soft, mix(legacy ? 0.28 : 0, 0.69, smoothstep(35, 180, viewZ.negate())));
   const depth = scenePass.getTextureNode('depth');
   // r187 supports reconstructing normals from depth. Its typings require a texture.
   // @ts-expect-error Three accepts null for the depth-only normal path.
@@ -163,6 +165,17 @@ export function createGfx(
           queue: { onSubmittedWorkDone(): Promise<void> };
         };
         await device.queue.onSubmittedWorkDone();
+      } else {
+        // On WebGL2 a browser paint can arrive while the hidden view is
+        // still rendering. Poll a fence without blocking the loading UI.
+        const gl = canvas.getContext('webgl2');
+        const fence = gl?.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        if (gl && fence) {
+          gl.flush();
+          while (gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED)
+            await new Promise<void>((ready) => requestAnimationFrame(() => ready()));
+          gl.deleteSync(fence);
+        }
       }
       // Submission and browser presentation are separate. Let the browser
       // present the frame before advancing the first physics tick.

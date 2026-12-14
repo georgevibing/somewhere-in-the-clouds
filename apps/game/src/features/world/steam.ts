@@ -82,19 +82,22 @@ export function steam(ship: Group, liners: Vector3[], chimneys: Vector3[]) {
     damage = 0,
     idle = 0,
     speed = 0;
+  let phaseStep = 0;
   function step(player: Player, dt: number) {
     // Integrate the firing rate. Multiplying total time by the latest
     // throttle would teleport every puff when the pilot moves the lever.
-    phase = (phase + dt * (0.53 + player.throttle * 0.81) * (1 - 0.47 * idle)) % 1;
+    phaseStep = dt * (0.53 + player.throttle * 0.81) * (1 - 0.47 * idle);
+    phase = (phase + phaseStep) % 1;
     boost = MathUtils.damp(boost, player.boosting ? 1 : 0, 12, dt);
     idle = MathUtils.damp(idle, player.docked ? 1 : 0, 4.1, dt);
     speed = MathUtils.damp(speed, player.speed, 8, dt);
     damage = MathUtils.damp(damage, 1 - MathUtils.smoothstep(player.health, 0.25, 0.58), 6, dt);
   }
   function reset() {
-    phase = boost = damage = idle = speed = 0;
+    phaseStep = phase = boost = damage = idle = speed = 0;
   }
-  function update(t: number, camera: PerspectiveCamera, player: Player) {
+  function update(t: number, camera: PerspectiveCamera, player: Player, alpha = 1) {
+    const firing = (phase - (1 - alpha) * phaseStep + 1) % 1;
     camera.getWorldDirection(dir);
     const eye = dir.dot(camera.position);
     frustum.setFromProjectionMatrix(
@@ -106,7 +109,7 @@ export function steam(ship: Group, liners: Vector3[], chimneys: Vector3[]) {
     for (const particle of pool) {
       const { source, j, i, liner, count, p, color, variant } = particle;
       const engine = j === 0;
-      const age = (i / count + (j < 3 ? phase : t * 0.105) + j * 0.371) % 1;
+      const age = (i / count + (j < 3 ? firing : t * 0.105) + j * 0.371) % 1;
       const swirl = age * 10 + j * 19 + t * (j < 3 ? 2.3 : 0.58);
       const strand = particle.strand * 0.45;
       const wave = Math.sin(swirl);

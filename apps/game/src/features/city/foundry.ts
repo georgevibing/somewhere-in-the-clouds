@@ -222,6 +222,7 @@ export function foundry(ironwork?: Ironwork, eye?: Vector3) {
   const scratch = new Object3D();
   const axis = new Vector3(0, 1, 0);
   const boxes: { x: number; y: number; z: number; w: number; h: number; d: number }[] = [];
+  const occluders: typeof boxes = [];
   const smoke: Vector3[] = [];
   const solid = (x: number, y: number, z: number, w: number, h: number, d: number) =>
     boxes.push({ x, y, z, w, h, d });
@@ -343,6 +344,7 @@ export function foundry(ironwork?: Ironwork, eye?: Vector3) {
     solid,
     smoke,
     boxes,
+    occluders,
     dispose() {
       glazing.dispose();
       for (const texture of [stone, boards, clay, copper, map]) texture.dispose();

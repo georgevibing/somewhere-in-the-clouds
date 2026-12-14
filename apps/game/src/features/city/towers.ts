@@ -599,6 +599,10 @@ export function tower(
   }
   if (z !== -1125) add('bell', 0x57443f, x, y + 0.17 * r, z, 1.23 * r, 0.35 * r, 1.23 * r, 'metal');
   solid(x, y + h * 0.5, z, r * 1.75, h, r * 1.75);
+  // The collision box fits inside the round masonry. Keep the camera
+  // outside the cast pilasters too, without closing the pilot's flight lane.
+  const diameter = (hero ? 2.2 : 2) * r;
+  factory.occluders.push({ x, y: y + h * 0.5, z, w: diameter, h, d: diameter });
   const lowest = towerWindows(factory, site, x, y, z, r, h, detail, hero, close, patina, trim);
   finishTrim(factory, trim, x, y + h * 0.5, z, r);
   const central = z > -1250 && z < -980 && Math.abs(x) < 344;

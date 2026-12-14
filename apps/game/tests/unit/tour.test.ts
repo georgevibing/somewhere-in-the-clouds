@@ -1,10 +1,12 @@
-import { Vector3 } from 'three/webgpu';
+import { PerspectiveCamera, Vector3 } from 'three/webgpu';
 import { expect, it } from 'vitest';
 import { Input } from '../../src/core/input';
 import { SIM_DT, SIM_HZ } from '../../src/core/loop';
+import { DEFAULT_SETTINGS } from '../../src/core/settings';
 import { createCity } from '../../src/features/city';
 import { DOCK, Player } from '../../src/features/player/player';
 import { TOUR } from '../../src/features/player/tour';
+import { FlightCamera } from '../../src/features/sections/flight-camera';
 import data from '../../src/features/sections/sections.json';
 import { createTraffic } from '../../src/features/traffic';
 import { cloudCover } from '../../src/render/atmosphere';
@@ -20,6 +22,13 @@ it('tours the basin and launches into free flight without striking traffic or st
     p = new Player(city.boxes, traffic.bodies),
     input = controls();
   p.placeAt(start);
+  const rig = new FlightCamera(city.boxes.concat(city.occluders), traffic.bodies, DEFAULT_SETTINGS);
+  const camera = new PerspectiveCamera();
+  rig.reset(p);
+  rig.render(camera, p.pos, 1);
+  const last = camera.quaternion.clone();
+  let closestView = Infinity,
+    biggestTurn = 0;
   input.hold('tour', true);
   let tick = 0;
   function step() {
@@ -28,6 +37,11 @@ it('tours the basin and launches into free flight without striking traffic or st
     traffic.update(t);
     p.cloud = cloudCover(p.pos);
     p.step(SIM_DT, input, t);
+    rig.step(p, SIM_DT, 0);
+    rig.render(camera, p.pos, 1);
+    closestView = Math.min(closestView, camera.position.distanceTo(p.pos));
+    biggestTurn = Math.max(biggestTurn, last.angleTo(camera.quaternion));
+    last.copy(camera.quaternion);
     if (p.impact > 0) throw new Error(`Impact at ${t}s near ${p.pos.toArray().join(',')}`);
   }
   const legs = new Set<string>();
@@ -60,6 +74,10 @@ it('tours the basin and launches into free flight without striking traffic or st
   expect(p.docked).toBe(false);
   expect(p.pos.z).toBeGreaterThan(DOCK.z + 180);
   expect(p.health).toBe(1);
+  // The tour, underpass and departure from the dock have room for the
+  // full aircraft. Guard against the camera diving into the tail or snapping.
+  expect(closestView).toBeGreaterThan(10);
+  expect(biggestTurn).toBeLessThan(0.06);
 });
 
 it('hands steering back immediately and keeps the dock as the range reference', () => {

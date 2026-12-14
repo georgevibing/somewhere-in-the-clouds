@@ -255,11 +255,17 @@ export function atmosphere(pixels: CloudPixels) {
         .add(vec3(2.94, 0.87, 0.11).mul(halo).mul(streaks.mul(0.48).add(0.76)))
         .add(vec3(8, 3.64, 0.98).mul(exp(angle.mul(-44))))
         .add(vec3(18, 12, 8).mul(smoothstep(0.015, 0.018, angle).oneMinus()));
-      const backdrop = mix(
-        mix(source.rgb, fog, depth.mul(-0.00065).exp().oneMinus()),
-        sky.mul(source.a.oneMinus()).add(source.rgb),
-        smoothstep(3800, 4800, depth),
-      ).toVar();
+      // Resolved colour contains fractional coverage at a wing or a cable,
+      // even when the depth sample hits the opaque surface. Fill the
+      // uncovered portion with sky consistently on both sides of the edge.
+      const haze = depth
+        .mul(-0.00065)
+        .exp()
+        .oneMinus()
+        .mul(smoothstep(3800, 4800, depth).oneMinus());
+      const backdrop = mix(source.rgb, fog.mul(source.a), haze)
+        .add(sky.mul(source.a.oneMinus()))
+        .toVar();
       const vignette = smoothstep(0.38, 1.5, length(uv)).mul(-0.31).add(1);
       return vec4(
         backdrop

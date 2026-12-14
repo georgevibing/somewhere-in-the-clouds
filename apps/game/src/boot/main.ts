@@ -126,7 +126,7 @@ async function boot() {
     stop();
     game.done = true;
   };
-  let inspect: Parameters<typeof world.frame>[3];
+  let inspect: Parameters<typeof world.frame>[2];
   let pulse: 'accelerate' | 'interact' | 'tour' | undefined;
   const loop = new FixedStepLoop(
     (dt, t) => {
@@ -139,7 +139,7 @@ async function boot() {
       if (!player.dead && input.justPressed('camera')) {
         hud.press(2);
         audio.chime('camera');
-        hud.notify(world.cycle(t));
+        hud.notify(world.cycle());
       }
       if (!player.dead && input.justPressed('repair')) hud.press(0);
       if (!player.dead && input.justPressed('interact')) hud.press(1);
@@ -166,8 +166,8 @@ async function boot() {
     (alpha) => {
       const render = !game.ready || !loop.paused || (!ui.title && (gfx.dirty || ui.photoRequested));
       if (render) {
-        world.frame(game.time, alpha, 0, inspect);
-        gfx.render(game.time);
+        const viewTime = world.frame(game.time, alpha, inspect);
+        gfx.render(viewTime);
       }
       audio.update(player, game.time, loop.paused, settings, ui.title);
       ui.overlay(camera);
@@ -185,6 +185,7 @@ async function boot() {
     if (beat === 'DOCKED' && !launch.capture) save.save({ completed: [id], section: id });
   });
   director.start(registry.startRequest(section.id));
+  world.reset();
   game.beat = director.beat;
   game.x = player.x;
   if (import.meta.env.DEV) {
@@ -258,7 +259,7 @@ async function boot() {
   // Warm the close LOD and shadow pipelines before the opening shot.
   // This pass changes only render transforms. The simulation stays at zero.
   await stage(70, 'Warming the boilers…');
-  world.frame(0, 1, 0, inspect);
+  world.frame(0, 1, inspect);
   world.renderArrival(() => gfx.render(0));
   await gfx.presentLoadingFrame();
   await stage(91, 'Clearing the runway…');
